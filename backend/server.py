@@ -145,6 +145,63 @@ class JobResponse(BaseModel):
     created_by: str
     company_name: Optional[str] = None  # Populated from client lookup
 
+# Phase 4: Candidate Models
+class ParsedResume(BaseModel):
+    name: str
+    current_role: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    linkedin: Optional[str] = None
+    skills: list[str] = []
+    experience: list[dict] = []
+    education: list[dict] = []
+    summary: Optional[str] = None
+
+class CandidateStory(BaseModel):
+    headline: str
+    summary: str
+    timeline: list[dict]
+    skills: list[str]
+    fit_score: int
+    highlights: list[str]
+
+class CandidateCreate(BaseModel):
+    job_id: str
+    name: str
+    current_role: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    skills: list[str] = []
+    experience: list[dict] = []
+    education: list[dict] = []
+    summary: Optional[str] = None
+
+class CandidateUpdate(BaseModel):
+    name: Optional[str] = None
+    current_role: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    skills: Optional[list[str]] = None
+    experience: Optional[list[dict]] = None
+    education: Optional[list[dict]] = None
+    summary: Optional[str] = None
+    status: Optional[Literal["NEW", "PIPELINE", "APPROVED", "REJECTED"]] = None
+
+class CandidateResponse(BaseModel):
+    candidate_id: str
+    job_id: str
+    name: str
+    current_role: Optional[str] = None
+    skills: list[str]
+    experience: list[dict]
+    education: list[dict]
+    summary: Optional[str] = None
+    cv_file_url: Optional[str] = None
+    ai_story: Optional[CandidateStory] = None
+    status: str
+    created_at: str
+    created_by: str
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
