@@ -1673,6 +1673,37 @@ async def upload_candidate_cv(
     
     await db.candidates.insert_one(candidate_doc)
     
+    # Create initial CV version entry
+    version_id = f"cv_v_{uuid.uuid4().hex[:12]}"
+    version_doc = {
+        "version_id": version_id,
+        "candidate_id": candidate_id,
+        "version_number": 1,
+        "file_url": cv_url,
+        "source_filename": file.filename,
+        "uploaded_by_user_id": current_user.get("user_id", current_user["email"]),
+        "uploaded_by_email": current_user["email"],
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True,
+        "ai_parsed_data": {
+            "name": parsed_resume.name,
+            "current_role": parsed_resume.current_role,
+            "email": parsed_resume.email,
+            "phone": parsed_resume.phone,
+            "linkedin": parsed_resume.linkedin,
+            "skills": parsed_resume.skills,
+            "experience": parsed_resume.experience,
+            "education": parsed_resume.education,
+            "summary": parsed_resume.summary
+        },
+        "ai_story_json": ai_story.model_dump(),
+        "fit_score": ai_story.fit_score,
+        "deleted_at": None,
+        "delete_type": None,
+        "deleted_by_user_id": None
+    }
+    await db.candidate_cv_versions.insert_one(version_doc)
+    
     return CandidateResponse(
         candidate_id=candidate_id,
         job_id=job_id,
