@@ -147,7 +147,7 @@ class JobResponse(BaseModel):
 
 # Phase 4: Candidate Models
 class ParsedResume(BaseModel):
-    name: str
+    name: str = "Candidate"
     current_role: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
