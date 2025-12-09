@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
-import { ArrowLeft, Edit, XCircle, Briefcase, MapPin, Clock, DollarSign, GraduationCap, Users } from 'lucide-react';
+import { ArrowLeft, Edit, XCircle, Briefcase, MapPin, Clock, DollarSign, GraduationCap, Users, UserCheck } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
