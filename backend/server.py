@@ -225,6 +225,111 @@ class ReviewResponse(BaseModel):
     action: str
     comment: Optional[str] = None
 
+
+# ============ GOVERNANCE MODELS (RBAC + Audit) ============
+
+# RBAC: Client Roles with Permissions
+class PermissionSet(BaseModel):
+    # Job permissions
+    can_view_jobs: bool = True
+    can_create_jobs: bool = False
+    can_edit_jobs: bool = False
+    can_delete_jobs: bool = False
+    
+    # Candidate permissions
+    can_view_candidates: bool = True
+    can_create_candidates: bool = False
+    can_edit_candidates: bool = False
+    can_delete_candidates: bool = False
+    
+    # Candidate actions
+    can_update_candidate_status: bool = False
+    can_upload_cv: bool = False
+    can_replace_cv: bool = False
+    can_regenerate_story: bool = False
+    
+    # CV viewing permissions
+    can_view_full_cv: bool = False
+    can_view_redacted_cv: bool = True
+    
+    # Governance permissions
+    can_view_audit_log: bool = False
+    can_manage_roles: bool = False
+    can_manage_users: bool = False
+    can_export_reports: bool = False
+
+class ClientRoleCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    permissions: PermissionSet
+
+class ClientRoleUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    permissions: Optional[PermissionSet] = None
+
+class ClientRoleResponse(BaseModel):
+    role_id: str
+    client_id: str
+    name: str
+    description: Optional[str] = None
+    permissions: PermissionSet
+    created_at: str
+    updated_at: str
+
+# User-Role Assignment
+class UserRoleAssignment(BaseModel):
+    user_id: str
+    client_role_id: str
+
+class UserRoleResponse(BaseModel):
+    assignment_id: str
+    user_id: str
+    user_email: str
+    client_id: str
+    client_role_id: str
+    role_name: str
+    assigned_by: str
+    created_at: str
+
+# Audit Log
+class AuditLogEntry(BaseModel):
+    log_id: str
+    timestamp: str
+    user_id: str
+    user_email: str
+    user_role: str
+    client_id: Optional[str] = None
+    action_type: str
+    entity_type: str
+    entity_id: Optional[str] = None
+    previous_value: Optional[dict] = None
+    new_value: Optional[dict] = None
+    metadata: Optional[dict] = None
+    ip_address: Optional[str] = None
+
+class AuditLogFilter(BaseModel):
+    client_id: Optional[str] = None
+    user_id: Optional[str] = None
+    action_type: Optional[str] = None
+    entity_type: Optional[str] = None
+    entity_id: Optional[str] = None
+    from_date: Optional[str] = None
+    to_date: Optional[str] = None
+    limit: int = 100
+    skip: int = 0
+
+# Access Matrix Response
+class UserPermissionMatrix(BaseModel):
+    user_id: str
+    user_email: str
+    user_name: str
+    client_id: str
+    client_name: str
+    roles: list[str]
+    permissions: PermissionSet
+
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
