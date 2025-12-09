@@ -214,6 +214,138 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a password against its hash"""
     return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
 
+# Phase 4: File storage setup
+UPLOAD_DIR = Path("/app/uploads/cvs")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+async def save_cv_file(file: UploadFile, candidate_id: str) -> str:
+    """Save uploaded CV file and return URL"""
+    file_extension = Path(file.filename).suffix
+    filename = f"{candidate_id}{file_extension}"
+    file_path = UPLOAD_DIR / filename
+    
+    with open(file_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+    
+    return f"/uploads/cvs/{filename}"
+
+def redact_text(text: str) -> str:
+    """Redact personal information from text"""
+    # Email redaction
+    text = re.sub(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', '[EMAIL REDACTED]', text)
+    
+    # Phone redaction (various formats)
+    text = re.sub(r'\b(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b', '[PHONE REDACTED]', text)
+    
+    # LinkedIn URLs
+    text = re.sub(r'https?://(www\.)?linkedin\.com/[^\s]+', '[LINKEDIN REDACTED]', text)
+    
+    # Generic URLs (potential personal sites)
+    text = re.sub(r'https?://[^\s]+', '[URL REDACTED]', text)
+    
+    return text
+
+async def parse_cv_with_ai(cv_text: str) -> ParsedResume:
+    """Parse CV using AI"""
+    llm_key = os.environ.get('EMERGENT_LLM_KEY')
+    if not llm_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+    
+    chat = LlmChat(
+        api_key=llm_key,
+        session_id=f"cv_parse_{uuid.uuid4().hex[:8]}",
+        system_message="You are a CV parsing assistant. Extract structured data from resumes."
+    ).with_model("openai", "gpt-4o-mini")
+    
+    prompt = f'''Parse the following CV and extract structured information. Return ONLY valid JSON with this structure:
+{{
+  "name": "full name",
+  "current_role": "current or most recent job title",
+  "email": "email if found",
+  "phone": "phone if found",
+  "linkedin": "LinkedIn URL if found",
+  "skills": ["skill1", "skill2", ...],
+  "experience": [{{"company": "...", "role": "...", "duration": "...", "achievements": ["..."]}}],
+  "education": [{{"degree": "...", "institution": "...", "year": "..."}}],
+  "summary": "brief professional summary"
+}}
+
+CV TEXT:
+{cv_text}'''
+    
+    response = await chat.send_message(UserMessage(text=prompt))
+    
+    try:
+        # Extract JSON from response
+        json_match = re.search(r'\{.*\}', response, re.DOTALL)
+        if json_match:
+            parsed_data = json.loads(json_match.group())
+            return ParsedResume(**parsed_data)
+        else:
+            raise ValueError("No JSON found in response")
+    except Exception as e:
+        # Return minimal data if parsing fails
+        return ParsedResume(
+            name="Unknown",
+            summary="CV parsing incomplete - please edit manually"
+        )
+
+async def generate_candidate_story(candidate_data: dict, job_data: dict) -> CandidateStory:
+    """Generate AI candidate story"""
+    llm_key = os.environ.get('EMERGENT_LLM_KEY')
+    if not llm_key:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+    
+    chat = LlmChat(
+        api_key=llm_key,
+        session_id=f"story_gen_{uuid.uuid4().hex[:8]}",
+        system_message="You are a talent storytelling assistant. Create compelling candidate narratives."
+    ).with_model("openai", "gpt-4o-mini")
+    
+    prompt = f'''Create a compelling candidate story for this job match. Return ONLY valid JSON with this structure:
+{{
+  "headline": "one-line compelling headline about the candidate",
+  "summary": "2-3 sentence summary of candidate fit",
+  "timeline": [
+    {{"year": "...", "title": "...", "company": "...", "achievement": "..."}},
+    ...
+  ],
+  "skills": ["key skill 1", "key skill 2", ...],
+  "fit_score": 85,
+  "highlights": ["highlight 1 with impact", "highlight 2 with impact", ...]
+}}
+
+CANDIDATE:
+Name: {candidate_data.get('name')}
+Current Role: {candidate_data.get('current_role')}
+Skills: {', '.join(candidate_data.get('skills', []))}
+Experience: {json.dumps(candidate_data.get('experience', []))}
+
+JOB:
+Title: {job_data.get('title')}
+Required Skills: {', '.join(job_data.get('required_skills', []))}
+Experience Range: {job_data.get('experience_range', {}).get('min_years')}-{job_data.get('experience_range', {}).get('max_years')} years
+Description: {job_data.get('description')}'''
+    
+    response = await chat.send_message(UserMessage(text=prompt))
+    
+    try:
+        json_match = re.search(r'\{.*\}', response, re.DOTALL)
+        if json_match:
+            story_data = json.loads(json_match.group())
+            return CandidateStory(**story_data)
+    except Exception as e:
+        # Return default story if generation fails
+        return CandidateStory(
+            headline=f"Candidate for {job_data.get('title')}",
+            summary="Story generation pending",
+            timeline=[],
+            skills=candidate_data.get('skills', []),
+            fit_score=50,
+            highlights=[]
+        )
+
 def create_access_token(data: dict) -> str:
     """Create a JWT access token"""
     to_encode = data.copy()
