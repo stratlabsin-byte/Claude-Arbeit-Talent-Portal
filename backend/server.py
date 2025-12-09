@@ -1204,7 +1204,7 @@ async def list_job_candidates(
     # Build query to exclude rejected candidates unless show_rejected is True
     query = {"job_id": job_id}
     if not show_rejected:
-        query["status"] = {"$ne": "REJECTED"}
+        query["status"] = {"$ne": "REJECT"}
     
     candidates = await db.candidates.find(
         query,
