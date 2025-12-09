@@ -152,7 +152,17 @@ export const CandidateDetail = () => {
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Candidates
           </Button>
-          <span className="text-sm text-blue-100">{user?.name}</span>
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => navigate(`/candidates/${candidateId}/story`)}
+              className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white shadow-md"
+              style={{ fontFamily: 'Georgia, serif' }}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              View Story
+            </Button>
+            <span className="text-sm text-blue-100">{user?.name}</span>
+          </div>
         </div>
       </nav>
 
