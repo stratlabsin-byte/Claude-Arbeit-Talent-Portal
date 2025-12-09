@@ -1406,6 +1406,112 @@ async def regenerate_candidate_story(
     )
 
 
+# ============ REVIEW WORKFLOW (Phase 5) ============
+
+@api_router.post("/candidates/{candidate_id}/review", response_model=ReviewResponse)
+async def create_review(
+    candidate_id: str,
+    review_data: ReviewCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a review entry for a candidate"""
+    # Verify candidate exists and user has access
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access (tenant check for client users)
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Generate review ID
+    review_id = f"rev_{uuid.uuid4().hex[:8]}"
+    
+    # Create review document
+    review_doc = {
+        "review_id": review_id,
+        "candidate_id": candidate_id,
+        "user_id": current_user["email"],
+        "user_name": current_user["name"],
+        "user_role": current_user["role"],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "action": review_data.action,
+        "comment": review_data.comment
+    }
+    
+    await db.reviews.insert_one(review_doc)
+    
+    # Update candidate status if action is not COMMENT
+    if review_data.action != "COMMENT":
+        new_status = review_data.action  # APPROVE, PIPELINE, or REJECT
+        await db.candidates.update_one(
+            {"candidate_id": candidate_id},
+            {"$set": {"status": new_status}}
+        )
+    
+    return ReviewResponse(
+        review_id=review_id,
+        candidate_id=candidate_id,
+        user_id=current_user["email"],
+        user_name=current_user["name"],
+        user_role=current_user["role"],
+        timestamp=review_doc["timestamp"],
+        action=review_data.action,
+        comment=review_data.comment
+    )
+
+@api_router.get("/candidates/{candidate_id}/reviews", response_model=list[ReviewResponse])
+async def list_candidate_reviews(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all reviews for a candidate (newest first)"""
+    # Verify candidate exists and user has access
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Get reviews sorted by timestamp descending (newest first)
+    reviews = await db.reviews.find(
+        {"candidate_id": candidate_id},
+        {"_id": 0}
+    ).sort("timestamp", -1).to_list(1000)
+    
+    return [
+        ReviewResponse(
+            review_id=review["review_id"],
+            candidate_id=review["candidate_id"],
+            user_id=review["user_id"],
+            user_name=review["user_name"],
+            user_role=review["user_role"],
+            timestamp=review["timestamp"],
+            action=review["action"],
+            comment=review.get("comment")
+        )
+        for review in reviews
+    ]
+
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
