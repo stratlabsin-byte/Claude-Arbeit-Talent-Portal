@@ -372,41 +372,39 @@ async def generate_candidate_story(candidate_data: dict, job_data: dict) -> Cand
     
     try:
         # RecruitAssist AI System Prompt for Story Generation
-        system_prompt = """You are RecruitAssist AI, the resume intelligence engine for the Arbeit Talent Portal.
+        system_prompt = """Generate a professional candidate story in JSON format.
 
-Your job is to generate a polished candidate story suitable for presentation to hiring managers.
+Required components:
 
-Generate a structured candidate profile formatted for client-facing presentation with these components:
+1) HEADLINE: One compelling sentence (max 18 words) describing the candidate's value
+2) SUMMARY: 3-5 sentences highlighting experience, expertise, and achievements
+3) TIMELINE: Career history with roles, companies, years, and key achievements
+4) SKILLS: 8-12 most relevant technical and professional skills
+5) HIGHLIGHTS: 3-5 measurable achievements or impact statements
+6) FIT_SCORE: Calculate based on:
+   - Skills match to job requirements (45% weight)
+   - Experience level match (35% weight)  
+   - Role alignment (20% weight)
+   Return integer 0-100
 
-1) Hero Headline - One sentence (max 18 words), strong recruiter value proposition
-2) Professional Summary - 3-5 sentences in third-person, confident tone
-3) Career Timeline - Format each entry as "Role @ Company (Dates)" with 2-4 achievement bullets
-4) Core Skills - 6-12 relevant skills
-5) Top Achievements - 3-5 high-impact bullets (only quantify if metrics provided)
-
-Compute Fit Score:
-Fit Score = (Skills Match * 0.45) + (Experience Match * 0.35) + (Role Alignment * 0.20)
-Return integer 0-100. If no job description, return null.
-
-Return ONLY valid JSON with this structure:
+Return ONLY this JSON structure (no markdown, no explanations):
 
 {
-  "headline": "",
-  "summary": "",
+  "headline": "Compelling value proposition about candidate",
+  "summary": "Professional narrative highlighting strengths",
   "timeline": [
-    {
-      "year": "",
-      "title": "",
-      "company": "",
-      "achievement": ""
-    }
+    {"year": "2020-Present", "title": "Job Title", "company": "Company Name", "achievement": "Key accomplishment"}
   ],
-  "skills": [],
-  "highlights": [],
-  "fit_score": 0
+  "skills": ["Skill1", "Skill2", "Skill3"],
+  "highlights": [
+    "Quantified achievement with impact",
+    "Leadership or technical accomplishment",
+    "Process improvement or innovation"
+  ],
+  "fit_score": 85
 }
 
-Never invent facts. If data is missing, work with what's available. Return only JSON, no explanations."""
+Extract real data from the resume. Do not invent achievements. If metrics are provided, include them."""
 
         prompt = f'''Generate a candidate story for this job match.
 
