@@ -155,8 +155,20 @@ export const CandidatesList = () => {
               <span className="ml-2 opacity-75">
                 ({status === 'All' ? candidates.length : candidates.filter(c => c.status === status).length})
               </span>
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
+
+          {/* Show Rejected Toggle */}
+          <label className="flex items-center gap-2 cursor-pointer bg-white px-4 py-2 rounded-full border border-gray-300 hover:border-blue-400 transition-all">
+            <input
+              type="checkbox"
+              checked={showRejected}
+              onChange={(e) => setShowRejected(e.target.checked)}
+              className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+            />
+            <span className="text-sm font-medium text-gray-700">Show Rejected</span>
+          </label>
         </div>
 
         {/* Candidates Grid */}
