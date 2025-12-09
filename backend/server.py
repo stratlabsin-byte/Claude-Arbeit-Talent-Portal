@@ -268,38 +268,84 @@ def redact_text(text: str) -> str:
     
     return text
 
-async def parse_cv_with_ai(cv_text: str) -> ParsedResume:
-    """Parse CV using AI"""
+async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedResume:
+    """Parse CV using RecruitAssist AI with data priority and repair logic"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
         # Return fallback data if no LLM key
+        if existing_data:
+            return ParsedResume(**existing_data)
         return ParsedResume(
             name="CV Upload",
             summary="AI parsing unavailable - please edit manually"
         )
     
     try:
+        # RecruitAssist AI System Prompt
+        system_prompt = """You are RecruitAssist AI, the resume intelligence engine for the Arbeit Talent Portal.
+
+Your job is to:
+- Parse resumes into structured JSON
+- Improve or repair existing stored resume data without overwriting verified values
+- Always output valid JSON with no extra text
+
+This request may contain:
+- Raw resume text
+- Previously stored structured data
+- Partial or incomplete data
+
+You must ALWAYS follow this data priority order:
+1) Previously stored structured data (must NOT be overwritten unless new data is better)
+2) New resume extraction
+3) Fallback assumptions when resume is unreadable
+
+Never return empty strings, placeholders, or invented facts.
+If unsure, return null.
+
+PARSE THE RESUME using this exact structure:
+
+{
+  "name": "",
+  "current_role": "",
+  "email": "",
+  "phone": "",
+  "linkedin": "",
+  "skills": [],
+  "experience": [
+    {
+      "role": "",
+      "company": "",
+      "duration": "",
+      "achievements": []
+    }
+  ],
+  "education": [
+    {
+      "degree": "",
+      "institution": "",
+      "year": ""
+    }
+  ],
+  "summary": ""
+}
+
+Rules:
+- If existing data is better than newly extracted data, KEEP the existing value
+- If resume parsing improves a field, UPDATE it
+- If resume cannot be parsed, RETAIN stored data
+- Return ONLY valid JSON, no additional text"""
+
         chat = LlmChat(
             api_key=llm_key,
             session_id=f"cv_parse_{uuid.uuid4().hex[:8]}",
-            system_message="You are a CV parsing assistant. Extract structured data from resumes."
+            system_message=system_prompt
         ).with_model("openai", "gpt-4o-mini")
         
-        prompt = f'''Parse the following CV and extract structured information. Return ONLY valid JSON with this structure:
-{{
-  "name": "full name",
-  "current_role": "current or most recent job title",
-  "email": "email if found",
-  "phone": "phone if found",
-  "linkedin": "LinkedIn URL if found",
-  "skills": ["skill1", "skill2", ...],
-  "experience": [{{"company": "...", "role": "...", "duration": "...", "achievements": ["..."]}}],
-  "education": [{{"degree": "...", "institution": "...", "year": "..."}}],
-  "summary": "brief professional summary"
-}}
-
-CV TEXT:
-{cv_text}'''
+        # Build prompt with existing data context
+        prompt = f"RESUME TEXT:\n{cv_text}\n\n"
+        if existing_data:
+            prompt += f"EXISTING STORED DATA:\n{json.dumps(existing_data, indent=2)}\n\n"
+        prompt += "Parse or repair the resume data. Return ONLY valid JSON."
         
         response = await chat.send_message(UserMessage(text=prompt))
         
@@ -311,7 +357,10 @@ CV TEXT:
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
-        # Return minimal data if parsing fails
+        print(f"AI parsing error: {e}")
+        # Return existing data or minimal fallback
+        if existing_data:
+            return ParsedResume(**existing_data)
         return ParsedResume(
             name="CV Upload",
             summary="AI parsing failed - please edit manually"
