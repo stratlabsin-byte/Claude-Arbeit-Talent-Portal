@@ -2247,6 +2247,567 @@ async def export_candidate_story_pdf(
 async def root():
     return {"message": "Arbeit Talent Portal API", "version": "1.0.0"}
 
+
+
+# ============ GOVERNANCE ROUTES (RBAC) ============
+
+@api_router.get("/governance/roles", response_model=list[ClientRoleResponse])
+async def list_client_roles(
+    client_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """List all roles for a client (admin sees all clients, client_user sees their own)"""
+    # Admin can see all clients or filter by client_id
+    if current_user["role"] in ["admin", "recruiter"]:
+        query = {"client_id": client_id} if client_id else {}
+    else:
+        # Client user can only see their own client's roles
+        query = {"client_id": current_user["client_id"]}
+    
+    roles = await db.client_roles.find(query, {"_id": 0}).to_list(1000)
+    return [ClientRoleResponse(**role) for role in roles]
+
+@api_router.post("/governance/roles", response_model=ClientRoleResponse)
+async def create_client_role(
+    client_id: str,
+    role_data: ClientRoleCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a new role for a client"""
+    # Check permission
+    if current_user["role"] not in ["admin", "recruiter"]:
+        has_permission = await check_permission(current_user, "can_manage_roles", client_id)
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_manage_roles required"
+            )
+    
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    role_id = f"role_{uuid.uuid4().hex[:12]}"
+    role_doc = {
+        "role_id": role_id,
+        "client_id": client_id,
+        "name": role_data.name,
+        "description": role_data.description,
+        "permissions": role_data.permissions.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.client_roles.insert_one(role_doc)
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ROLE_CREATE",
+        entity_type="role",
+        entity_id=role_id,
+        client_id=client_id,
+        new_value={"name": role_data.name, "permissions": role_data.permissions.model_dump()}
+    )
+    
+    return ClientRoleResponse(**role_doc)
+
+@api_router.put("/governance/roles/{role_id}", response_model=ClientRoleResponse)
+async def update_client_role(
+    role_id: str,
+    role_data: ClientRoleUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update a role's name, description, or permissions"""
+    role = await db.client_roles.find_one({"role_id": role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Role not found"
+        )
+    
+    # Check permission
+    if current_user["role"] not in ["admin", "recruiter"]:
+        has_permission = await check_permission(current_user, "can_manage_roles", role["client_id"])
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_manage_roles required"
+            )
+    
+    # Prepare update
+    update_data = role_data.model_dump(exclude_unset=True)
+    if "permissions" in update_data and update_data["permissions"]:
+        update_data["permissions"] = update_data["permissions"].model_dump()
+    
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    # Update role
+    await db.client_roles.update_one(
+        {"role_id": role_id},
+        {"$set": update_data}
+    )
+    
+    updated_role = await db.client_roles.find_one({"role_id": role_id}, {"_id": 0})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ROLE_UPDATE",
+        entity_type="role",
+        entity_id=role_id,
+        client_id=role["client_id"],
+        previous_value={"permissions": role.get("permissions")},
+        new_value={"permissions": updated_role.get("permissions")}
+    )
+    
+    return ClientRoleResponse(**updated_role)
+
+@api_router.delete("/governance/roles/{role_id}")
+async def delete_client_role(
+    role_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Delete a role (admin only or client owner with can_manage_roles)"""
+    role = await db.client_roles.find_one({"role_id": role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Role not found"
+        )
+    
+    # Check permission
+    if current_user["role"] not in ["admin", "recruiter"]:
+        has_permission = await check_permission(current_user, "can_manage_roles", role["client_id"])
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_manage_roles required"
+            )
+    
+    # Remove all user assignments for this role
+    await db.user_client_roles.delete_many({"client_role_id": role_id})
+    
+    # Delete the role
+    await db.client_roles.delete_one({"role_id": role_id})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ROLE_DELETE",
+        entity_type="role",
+        entity_id=role_id,
+        client_id=role["client_id"],
+        previous_value={"name": role["name"], "permissions": role.get("permissions")}
+    )
+    
+    return {"message": "Role deleted successfully"}
+
+# User Role Assignment Endpoints
+
+@api_router.post("/governance/user-roles", response_model=UserRoleResponse)
+async def assign_role_to_user(
+    assignment: UserRoleAssignment,
+    current_user: dict = Depends(get_current_user)
+):
+    """Assign a role to a user"""
+    # Get the role to find its client_id
+    role = await db.client_roles.find_one({"role_id": assignment.client_role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Role not found"
+        )
+    
+    # Check permission
+    if current_user["role"] not in ["admin", "recruiter"]:
+        has_permission = await check_permission(current_user, "can_manage_users", role["client_id"])
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_manage_users required"
+            )
+    
+    # Get user
+    user = await db.users.find_one({"email": assignment.user_id}, {"_id": 0})
+    if not user:
+        user = await db.users.find_one({"user_id": assignment.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    # Check if assignment already exists
+    existing = await db.user_client_roles.find_one({
+        "user_id": assignment.user_id,
+        "client_role_id": assignment.client_role_id
+    })
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Role already assigned to user"
+        )
+    
+    assignment_id = f"assignment_{uuid.uuid4().hex[:12]}"
+    assignment_doc = {
+        "assignment_id": assignment_id,
+        "user_id": assignment.user_id,
+        "user_email": user["email"],
+        "client_id": role["client_id"],
+        "client_role_id": assignment.client_role_id,
+        "role_name": role["name"],
+        "assigned_by": current_user["email"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.user_client_roles.insert_one(assignment_doc)
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ROLE_ASSIGN",
+        entity_type="user_role",
+        entity_id=assignment_id,
+        client_id=role["client_id"],
+        new_value={"user_id": assignment.user_id, "role_name": role["name"]}
+    )
+    
+    return UserRoleResponse(**assignment_doc)
+
+@api_router.get("/governance/user-roles", response_model=list[UserRoleResponse])
+async def list_user_role_assignments(
+    client_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """List user role assignments"""
+    # Build query
+    query = {}
+    
+    if current_user["role"] in ["admin", "recruiter"]:
+        if client_id:
+            query["client_id"] = client_id
+        if user_id:
+            query["user_id"] = user_id
+    else:
+        # Client user can only see their own client
+        query["client_id"] = current_user["client_id"]
+    
+    assignments = await db.user_client_roles.find(query, {"_id": 0}).to_list(1000)
+    return [UserRoleResponse(**a) for a in assignments]
+
+@api_router.delete("/governance/user-roles/{assignment_id}")
+async def revoke_role_from_user(
+    assignment_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Revoke a role assignment from a user"""
+    assignment = await db.user_client_roles.find_one({"assignment_id": assignment_id}, {"_id": 0})
+    if not assignment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found"
+        )
+    
+    # Check permission
+    if current_user["role"] not in ["admin", "recruiter"]:
+        has_permission = await check_permission(current_user, "can_manage_users", assignment["client_id"])
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_manage_users required"
+            )
+    
+    await db.user_client_roles.delete_one({"assignment_id": assignment_id})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ROLE_REVOKE",
+        entity_type="user_role",
+        entity_id=assignment_id,
+        client_id=assignment["client_id"],
+        previous_value={"user_id": assignment["user_id"], "role_name": assignment["role_name"]}
+    )
+    
+    return {"message": "Role revoked successfully"}
+
+# Audit Log Endpoints
+
+@api_router.get("/governance/audit", response_model=list[AuditLogEntry])
+async def get_audit_logs(
+    client_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    action_type: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    limit: int = 100,
+    skip: int = 0,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get audit logs with filtering"""
+    # Build query
+    query = {}
+    
+    # Permission check
+    if current_user["role"] in ["admin", "recruiter"]:
+        # Admin can see all logs, optionally filtered by client
+        if client_id:
+            query["client_id"] = client_id
+    else:
+        # Client user needs can_view_audit_log permission
+        has_permission = await check_permission(current_user, "can_view_audit_log", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_audit_log required"
+            )
+        # Can only see their own client's logs
+        query["client_id"] = current_user["client_id"]
+    
+    # Apply filters
+    if user_id:
+        query["user_id"] = user_id
+    if action_type:
+        query["action_type"] = action_type
+    if entity_type:
+        query["entity_type"] = entity_type
+    if from_date:
+        query["timestamp"] = {"$gte": from_date}
+    if to_date:
+        query.setdefault("timestamp", {})["$lte"] = to_date
+    
+    # Get logs
+    logs = await db.audit_logs.find(query, {"_id": 0}).sort("timestamp", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return [AuditLogEntry(**log) for log in logs]
+
+@api_router.get("/governance/audit/export")
+async def export_audit_logs_csv(
+    client_id: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    action_type: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Export audit logs as CSV"""
+    import csv
+    from io import StringIO
+    from fastapi.responses import StreamingResponse
+    
+    # Permission check (same as get_audit_logs)
+    query = {}
+    if current_user["role"] in ["admin", "recruiter"]:
+        if client_id:
+            query["client_id"] = client_id
+    else:
+        has_permission = await check_permission(current_user, "can_export_reports", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_export_reports required"
+            )
+        query["client_id"] = current_user["client_id"]
+    
+    # Apply filters
+    if action_type:
+        query["action_type"] = action_type
+    if from_date:
+        query["timestamp"] = {"$gte": from_date}
+    if to_date:
+        query.setdefault("timestamp", {})["$lte"] = to_date
+    
+    # Get logs
+    logs = await db.audit_logs.find(query, {"_id": 0}).sort("timestamp", -1).to_list(10000)
+    
+    # Create CSV
+    output = StringIO()
+    writer = csv.DictWriter(output, fieldnames=[
+        "log_id", "timestamp", "user_email", "user_role", "client_id",
+        "action_type", "entity_type", "entity_id", "previous_value", "new_value"
+    ])
+    writer.writeheader()
+    
+    for log in logs:
+        writer.writerow({
+            "log_id": log.get("log_id"),
+            "timestamp": log.get("timestamp"),
+            "user_email": log.get("user_email"),
+            "user_role": log.get("user_role"),
+            "client_id": log.get("client_id"),
+            "action_type": log.get("action_type"),
+            "entity_type": log.get("entity_type"),
+            "entity_id": log.get("entity_id"),
+            "previous_value": json.dumps(log.get("previous_value")) if log.get("previous_value") else "",
+            "new_value": json.dumps(log.get("new_value")) if log.get("new_value") else ""
+        })
+    
+    output.seek(0)
+    
+    # Log the export action
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="AUDIT_LOG_EXPORT",
+        entity_type="audit_log",
+        client_id=client_id,
+        metadata={"count": len(logs), "filters": {"from_date": from_date, "to_date": to_date, "action_type": action_type}}
+    )
+    
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=audit_logs_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"}
+    )
+
+# Access Matrix Endpoint
+
+@api_router.get("/governance/access-matrix", response_model=list[UserPermissionMatrix])
+async def get_access_matrix(
+    client_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get access permission matrix for a client"""
+    # Permission check
+    if current_user["role"] not in ["admin", "recruiter"]:
+        # Check if user has permission to view their own client's matrix
+        if client_id != current_user.get("client_id"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+        has_permission = await check_permission(current_user, "can_view_audit_log", client_id)
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_audit_log required"
+            )
+    
+    # Get client
+    client = await db.clients.find_one({"client_id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    # Get all users for this client
+    users = await db.users.find({"client_id": client_id}, {"_id": 0}).to_list(1000)
+    
+    matrix = []
+    for user in users:
+        # Get user's permissions
+        perms = await get_user_permissions(user, client_id)
+        
+        # Get user's roles
+        role_assignments = await db.user_client_roles.find({
+            "user_id": user.get("user_id", user["email"]),
+            "client_id": client_id
+        }, {"_id": 0}).to_list(100)
+        
+        roles = [a["role_name"] for a in role_assignments]
+        
+        matrix.append(UserPermissionMatrix(
+            user_id=user.get("user_id", user["email"]),
+            user_email=user["email"],
+            user_name=user.get("name", user["email"]),
+            client_id=client_id,
+            client_name=client["company_name"],
+            roles=roles,
+            permissions=perms
+        ))
+    
+    return matrix
+
+@api_router.get("/governance/access-matrix/export")
+async def export_access_matrix_csv(
+    client_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Export access matrix as CSV"""
+    import csv
+    from io import StringIO
+    from fastapi.responses import StreamingResponse
+    
+    # Get matrix data
+    matrix = await get_access_matrix(client_id, current_user)
+    
+    # Create CSV
+    output = StringIO()
+    fieldnames = [
+        "user_email", "user_name", "client_name", "roles",
+        "can_view_jobs", "can_create_jobs", "can_edit_jobs", "can_delete_jobs",
+        "can_view_candidates", "can_create_candidates", "can_edit_candidates", "can_delete_candidates",
+        "can_update_candidate_status", "can_upload_cv", "can_replace_cv", "can_regenerate_story",
+        "can_view_full_cv", "can_view_redacted_cv",
+        "can_view_audit_log", "can_manage_roles", "can_manage_users", "can_export_reports"
+    ]
+    writer = csv.DictWriter(output, fieldnames=fieldnames)
+    writer.writeheader()
+    
+    for item in matrix:
+        writer.writerow({
+            "user_email": item.user_email,
+            "user_name": item.user_name,
+            "client_name": item.client_name,
+            "roles": ", ".join(item.roles),
+            "can_view_jobs": item.permissions.can_view_jobs,
+            "can_create_jobs": item.permissions.can_create_jobs,
+            "can_edit_jobs": item.permissions.can_edit_jobs,
+            "can_delete_jobs": item.permissions.can_delete_jobs,
+            "can_view_candidates": item.permissions.can_view_candidates,
+            "can_create_candidates": item.permissions.can_create_candidates,
+            "can_edit_candidates": item.permissions.can_edit_candidates,
+            "can_delete_candidates": item.permissions.can_delete_candidates,
+            "can_update_candidate_status": item.permissions.can_update_candidate_status,
+            "can_upload_cv": item.permissions.can_upload_cv,
+            "can_replace_cv": item.permissions.can_replace_cv,
+            "can_regenerate_story": item.permissions.can_regenerate_story,
+            "can_view_full_cv": item.permissions.can_view_full_cv,
+            "can_view_redacted_cv": item.permissions.can_view_redacted_cv,
+            "can_view_audit_log": item.permissions.can_view_audit_log,
+            "can_manage_roles": item.permissions.can_manage_roles,
+            "can_manage_users": item.permissions.can_manage_users,
+            "can_export_reports": item.permissions.can_export_reports
+        })
+    
+    output.seek(0)
+    
+    # Log the export action
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="ACCESS_MATRIX_EXPORT",
+        entity_type="access_matrix",
+        client_id=client_id,
+        metadata={"user_count": len(matrix)}
+    )
+    
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=access_matrix_{client_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"}
+    )
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy"}
