@@ -1518,6 +1518,251 @@ async def list_candidate_reviews(
     ]
 
 
+# ============ STORY VIEW & PDF EXPORT (Phase 6) ============
+
+from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.pdfgen import canvas
+from io import BytesIO
+from datetime import datetime, timezone
+
+@api_router.post("/candidates/{candidate_id}/story/regenerate")
+async def regenerate_candidate_story_endpoint(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Regenerate AI candidate story with editorial formatting"""
+    # Only admin and recruiter can regenerate
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only admin and recruiter can regenerate stories"
+        )
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Generate new story
+    new_story = await generate_candidate_story(candidate, job)
+    
+    # Update candidate with new story and timestamp
+    await db.candidates.update_one(
+        {"candidate_id": candidate_id},
+        {
+            "$set": {
+                "ai_story": new_story,
+                "story_last_generated": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Return updated candidate
+    updated_candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    ai_story = CandidateStory(**updated_candidate["ai_story"]) if updated_candidate.get("ai_story") else None
+    
+    return CandidateResponse(
+        candidate_id=updated_candidate["candidate_id"],
+        job_id=updated_candidate["job_id"],
+        name=updated_candidate["name"],
+        current_role=updated_candidate.get("current_role"),
+        skills=updated_candidate.get("skills", []),
+        experience=updated_candidate.get("experience", []),
+        education=updated_candidate.get("education", []),
+        summary=updated_candidate.get("summary"),
+        cv_file_url=updated_candidate.get("cv_file_url"),
+        ai_story=ai_story,
+        status=updated_candidate["status"],
+        created_at=updated_candidate["created_at"],
+        created_by=updated_candidate["created_by"]
+    )
+
+@api_router.get("/candidates/{candidate_id}/story/export")
+async def export_candidate_story_pdf(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Export candidate story as PDF"""
+    # Get candidate
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=25, bottomMargin=25, leftMargin=25, rightMargin=25)
+    
+    # Container for PDF elements
+    story_elements = []
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=28,
+        textColor=colors.HexColor('#2C3E50'),
+        spaceAfter=8,
+        alignment=TA_CENTER,
+        fontName='Times-Bold'
+    )
+    
+    subtitle_style = ParagraphStyle(
+        'CustomSubtitle',
+        parent=styles['Normal'],
+        fontSize=16,
+        textColor=colors.HexColor('#7F8C8D'),
+        spaceAfter=20,
+        alignment=TA_CENTER,
+        fontName='Helvetica'
+    )
+    
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=styles['Heading2'],
+        fontSize=16,
+        textColor=colors.HexColor('#D4AF37'),
+        spaceAfter=12,
+        spaceBefore=16,
+        fontName='Times-Bold',
+        borderWidth=1,
+        borderColor=colors.HexColor('#D4AF37'),
+        borderPadding=8
+    )
+    
+    body_style = ParagraphStyle(
+        'CustomBody',
+        parent=styles['Normal'],
+        fontSize=11,
+        textColor=colors.HexColor('#2C3E50'),
+        spaceAfter=8,
+        fontName='Helvetica',
+        leading=16
+    )
+    
+    # Hero section
+    story_elements.append(Paragraph(candidate["name"], title_style))
+    if candidate.get("current_role"):
+        story_elements.append(Paragraph(candidate["current_role"], subtitle_style))
+    
+    # Status and fit score
+    ai_story = candidate.get("ai_story", {})
+    fit_score = ai_story.get("fit_score", 0) if ai_story else 0
+    status_text = f"Status: {candidate['status']} | Fit Score: {fit_score}%"
+    story_elements.append(Paragraph(status_text, body_style))
+    story_elements.append(Spacer(1, 0.3*inch))
+    
+    # Professional Summary
+    if ai_story and ai_story.get("summary"):
+        story_elements.append(Paragraph("Professional Summary", heading_style))
+        story_elements.append(Paragraph(ai_story["summary"], body_style))
+        story_elements.append(Spacer(1, 0.2*inch))
+    
+    # Skills
+    if candidate.get("skills"):
+        story_elements.append(Paragraph("Core Skills", heading_style))
+        skills_text = " • ".join(candidate["skills"][:10])
+        story_elements.append(Paragraph(skills_text, body_style))
+        story_elements.append(Spacer(1, 0.2*inch))
+    
+    # Experience
+    if candidate.get("experience"):
+        story_elements.append(Paragraph("Career Timeline", heading_style))
+        for exp in candidate["experience"][:5]:
+            role_title = exp.get("role", "Position")
+            company = exp.get("company", "")
+            duration = exp.get("duration", "")
+            exp_text = f"<b>{role_title}</b>"
+            if company:
+                exp_text += f" at {company}"
+            if duration:
+                exp_text += f" ({duration})"
+            story_elements.append(Paragraph(exp_text, body_style))
+            
+            if exp.get("achievements") and isinstance(exp["achievements"], list):
+                for achievement in exp["achievements"][:3]:
+                    story_elements.append(Paragraph(f"  • {achievement}", body_style))
+            story_elements.append(Spacer(1, 0.1*inch))
+    
+    # Highlights
+    if ai_story and ai_story.get("highlights"):
+        story_elements.append(Paragraph("Key Achievements", heading_style))
+        for highlight in ai_story["highlights"][:5]:
+            story_elements.append(Paragraph(f"✓ {highlight}", body_style))
+        story_elements.append(Spacer(1, 0.2*inch))
+    
+    # Education
+    if candidate.get("education"):
+        story_elements.append(Paragraph("Education", heading_style))
+        for edu in candidate["education"][:3]:
+            degree = edu.get("degree", "")
+            institution = edu.get("institution", "")
+            year = edu.get("year", "")
+            edu_text = f"{degree}"
+            if institution:
+                edu_text += f" - {institution}"
+            if year:
+                edu_text += f" ({year})"
+            story_elements.append(Paragraph(edu_text, body_style))
+        story_elements.append(Spacer(1, 0.3*inch))
+    
+    # Footer
+    footer_text = f"Generated by Arbeit Talent Platform – {datetime.now().strftime('%B %d, %Y')} – Candidate ID: {candidate_id}"
+    footer_style = ParagraphStyle(
+        'Footer',
+        parent=styles['Normal'],
+        fontSize=9,
+        textColor=colors.HexColor('#95A5A6'),
+        alignment=TA_CENTER,
+        fontName='Helvetica-Oblique'
+    )
+    story_elements.append(Spacer(1, 0.5*inch))
+    story_elements.append(Paragraph(footer_text, footer_style))
+    
+    # Build PDF
+    doc.build(story_elements)
+    buffer.seek(0)
+    
+    # Return PDF as response
+    from fastapi.responses import StreamingResponse
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=candidate_story_{candidate['name'].replace(' ', '_')}_{candidate_id}.pdf"
+        }
+    )
+
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
