@@ -53,6 +53,20 @@ export const RecruiterDashboard = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
+                <Card 
+                  className="border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="recruiter-feature-clients"
+                  onClick={() => navigate('/clients')}
+                >
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Manage Clients</h3>
+                    <p className="text-gray-600 text-sm">View and manage all clients</p>
+                    <Button className="mt-3 bg-blue-900 hover:bg-blue-800 w-full">
+                      Open
+                    </Button>
+                  </CardContent>
+                </Card>
+
                 <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="recruiter-feature-jobs">
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">All Jobs</h3>
@@ -64,13 +78,6 @@ export const RecruiterDashboard = () => {
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">Upload Candidates</h3>
                     <p className="text-gray-600 text-sm">Coming in Phase 4</p>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="recruiter-feature-clients">
-                  <CardContent className="p-6">
-                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Client Overview</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 2</p>
                   </CardContent>
                 </Card>
               </div>
