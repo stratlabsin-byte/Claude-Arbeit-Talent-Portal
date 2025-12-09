@@ -81,10 +81,17 @@ export const AdminDashboard = () => {
                   </CardContent>
                 </Card>
 
-                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="admin-feature-candidates">
+                <Card 
+                  className="border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="admin-feature-candidates"
+                  onClick={() => navigate('/jobs')}
+                >
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">Candidates</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 4+</p>
+                    <p className="text-gray-600 text-sm">View and manage all candidates</p>
+                    <Button className="mt-3 bg-blue-900 hover:bg-blue-800 w-full">
+                      Open
+                    </Button>
                   </CardContent>
                 </Card>
               </div>
