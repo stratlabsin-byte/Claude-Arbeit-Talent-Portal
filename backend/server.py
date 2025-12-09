@@ -235,8 +235,9 @@ def redact_text(text: str) -> str:
     # Email redaction
     text = re.sub(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', '[EMAIL REDACTED]', text)
     
-    # Phone redaction (various formats)
-    text = re.sub(r'\b(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b', '[PHONE REDACTED]', text)
+    # Phone redaction (various formats including short forms)
+    text = re.sub(r'\b(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}\b', '[PHONE REDACTED]', text)
+    text = re.sub(r'\b\d{3}-\d{4}\b', '[PHONE REDACTED]', text)  # Short format like 555-1234
     
     # LinkedIn URLs
     text = re.sub(r'https?://(www\.)?linkedin\.com/[^\s]+', '[LINKEDIN REDACTED]', text)
