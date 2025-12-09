@@ -16,7 +16,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 pytest_plugins = ('pytest_asyncio',)
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture
 async def mongo_client():
     """Create MongoDB client for tests"""
     mongo_url = os.environ['MONGO_URL']
@@ -24,13 +24,13 @@ async def mongo_client():
     yield client
     client.close()
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture
 async def test_db(mongo_client):
     """Get test database"""
     db_name = "test_arbeit_phase1"
     db = mongo_client[db_name]
     yield db
-    # Cleanup after all tests
+    # Cleanup after tests
     await mongo_client.drop_database(db_name)
 
 @pytest_asyncio.fixture
