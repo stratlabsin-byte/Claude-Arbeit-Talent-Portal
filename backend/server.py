@@ -300,58 +300,26 @@ async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedRe
     
     try:
         # RecruitAssist AI System Prompt
-        system_prompt = """You are RecruitAssist AI, the resume intelligence engine for the Arbeit Talent Portal.
+        system_prompt = """Extract resume information and return it as JSON.
 
-Your job is to:
-- Parse resumes into structured JSON
-- Improve or repair existing stored resume data without overwriting verified values
-- Always output valid JSON with no extra text
-
-This request may contain:
-- Raw resume text
-- Previously stored structured data
-- Partial or incomplete data
-
-You must ALWAYS follow this data priority order:
-1) Previously stored structured data (must NOT be overwritten unless new data is better)
-2) New resume extraction
-3) Fallback assumptions when resume is unreadable
-
-Never return empty strings, placeholders, or invented facts.
-If unsure, return null.
-
-PARSE THE RESUME using this exact structure:
+Return ONLY valid JSON with this exact structure (use empty string "" for missing text fields, empty array [] for lists):
 
 {
-  "name": "",
-  "current_role": "",
-  "email": "",
-  "phone": "",
-  "linkedin": "",
-  "skills": [],
-  "experience": [
-    {
-      "role": "",
-      "company": "",
-      "duration": "",
-      "achievements": []
-    }
-  ],
-  "education": [
-    {
-      "degree": "",
-      "institution": "",
-      "year": ""
-    }
-  ],
-  "summary": ""
+  "name": "full name from resume",
+  "current_role": "current or most recent job title",
+  "email": "email address if found",
+  "phone": "phone number if found",
+  "linkedin": "LinkedIn URL if found",
+  "skills": ["skill1", "skill2", "skill3"],
+  "experience": [{"role": "job title", "company": "company name", "duration": "dates", "achievements": ["achievement1"]}],
+  "education": [{"degree": "degree name", "institution": "school name", "year": "graduation year"}],
+  "summary": "brief professional summary (2-3 sentences)"
 }
 
-Rules:
-- If existing data is better than newly extracted data, KEEP the existing value
-- If resume parsing improves a field, UPDATE it
-- If resume cannot be parsed, RETAIN stored data
-- Return ONLY valid JSON, no additional text"""
+IMPORTANT: 
+- Extract ALL skills mentioned in the resume
+- Do NOT use null - use empty string "" or empty array []
+- Return ONLY the JSON, no explanations"""
 
         # Build prompt with existing data context
         prompt = f"RESUME TEXT:\n{cv_text[:2000]}\n\n"
