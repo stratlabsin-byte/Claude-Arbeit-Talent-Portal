@@ -2390,6 +2390,427 @@ async def root():
 
 
 
+
+
+# ============ CV VERSIONING & REPLACEMENT ============
+
+@api_router.post("/candidates/{candidate_id}/cv", response_model=CVVersionResponse)
+async def replace_candidate_cv(
+    candidate_id: str,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Upload a new CV for an existing candidate (replacement workflow)"""
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access and tenant isolation
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+        
+        # Check permission to replace CV
+        has_permission = await check_permission(current_user, "can_replace_cv", current_user.get("client_id"))
+        if not has_permission:
+            # Log access denied
+            await log_audit_event(
+                user_id=current_user.get("user_id", current_user["email"]),
+                user_email=current_user["email"],
+                user_role=current_user["role"],
+                action_type="ACCESS_DENIED",
+                entity_type="candidate_cv",
+                entity_id=candidate_id,
+                client_id=current_user.get("client_id"),
+                metadata={"required_permission": "can_replace_cv", "endpoint": "POST /candidates/{candidate_id}/cv"}
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_replace_cv required"
+            )
+    
+    # Get current version number (find max version_number for this candidate)
+    existing_versions = await db.candidate_cv_versions.find(
+        {"candidate_id": candidate_id}
+    ).to_list(1000)
+    
+    next_version_number = max([v.get("version_number", 0) for v in existing_versions], default=0) + 1
+    
+    # Mark current active version as inactive
+    if existing_versions:
+        await db.candidate_cv_versions.update_many(
+            {"candidate_id": candidate_id, "is_active": True},
+            {"$set": {"is_active": False}}
+        )
+    
+    # Save new CV file
+    version_id = f"cv_v_{uuid.uuid4().hex[:12]}"
+    file_extension = Path(file.filename).suffix
+    filename = f"{candidate_id}_v{next_version_number}{file_extension}"
+    file_path = UPLOAD_DIR / filename
+    
+    with open(file_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+    
+    cv_url = f"/api/uploads/{filename}"
+    
+    # Extract text from CV
+    try:
+        await file.seek(0)
+        file_content = await file.read()
+        
+        # Try PDF parsing first
+        try:
+            from PyPDF2 import PdfReader
+            from io import BytesIO
+            pdf_reader = PdfReader(BytesIO(file_content))
+            cv_text = ""
+            for page in pdf_reader.pages:
+                cv_text += page.extract_text()
+        except:
+            # Fallback to text decode
+            cv_text = file_content.decode('utf-8', errors='ignore')
+    except Exception as e:
+        print(f"Error reading file: {e}")
+        cv_text = f"CV Upload - {file.filename}"
+    
+    # Parse CV with AI
+    parsed_resume = await parse_cv_with_ai(cv_text)
+    
+    # Generate candidate story
+    candidate_data_for_story = {
+        "name": parsed_resume.name or candidate.get("name"),
+        "current_role": parsed_resume.current_role or candidate.get("current_role"),
+        "skills": parsed_resume.skills or candidate.get("skills", []),
+        "experience": parsed_resume.experience or candidate.get("experience", [])
+    }
+    ai_story = await generate_candidate_story(candidate_data_for_story, job)
+    
+    # Create new version entry
+    version_doc = {
+        "version_id": version_id,
+        "candidate_id": candidate_id,
+        "version_number": next_version_number,
+        "file_url": cv_url,
+        "source_filename": file.filename,
+        "uploaded_by_user_id": current_user.get("user_id", current_user["email"]),
+        "uploaded_by_email": current_user["email"],
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True,
+        "ai_parsed_data": {
+            "name": parsed_resume.name,
+            "current_role": parsed_resume.current_role,
+            "email": parsed_resume.email,
+            "phone": parsed_resume.phone,
+            "linkedin": parsed_resume.linkedin,
+            "skills": parsed_resume.skills,
+            "experience": parsed_resume.experience,
+            "education": parsed_resume.education,
+            "summary": parsed_resume.summary
+        },
+        "ai_story_json": ai_story.model_dump(),
+        "fit_score": ai_story.fit_score,
+        "deleted_at": None,
+        "delete_type": None,
+        "deleted_by_user_id": None
+    }
+    
+    await db.candidate_cv_versions.insert_one(version_doc)
+    
+    # Update main candidate document with new data
+    await db.candidates.update_one(
+        {"candidate_id": candidate_id},
+        {
+            "$set": {
+                "name": parsed_resume.name or candidate.get("name"),
+                "current_role": parsed_resume.current_role or candidate.get("current_role"),
+                "email": parsed_resume.email or candidate.get("email"),
+                "phone": parsed_resume.phone or candidate.get("phone"),
+                "linkedin": parsed_resume.linkedin or candidate.get("linkedin"),
+                "skills": parsed_resume.skills or candidate.get("skills", []),
+                "experience": parsed_resume.experience or candidate.get("experience", []),
+                "education": parsed_resume.education or candidate.get("education", []),
+                "summary": parsed_resume.summary or candidate.get("summary"),
+                "cv_file_url": cv_url,
+                "cv_text_original": cv_text,
+                "cv_text_redacted": redact_text(cv_text),
+                "ai_story": ai_story.model_dump(),
+                "story_last_generated": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="CV_REPLACED",
+        entity_type="candidate_cv",
+        entity_id=candidate_id,
+        client_id=job.get("client_id"),
+        metadata={
+            "version_id": version_id,
+            "version_number": next_version_number,
+            "filename": file.filename,
+            "previous_versions": len(existing_versions)
+        },
+        previous_value={"cv_file_url": candidate.get("cv_file_url")},
+        new_value={"cv_file_url": cv_url, "version_number": next_version_number}
+    )
+    
+    return CVVersionResponse(**version_doc)
+
+@api_router.get("/candidates/{candidate_id}/cv/versions", response_model=list[CVVersionListItem])
+async def list_cv_versions(
+    candidate_id: str,
+    include_deleted: bool = False,
+    current_user: dict = Depends(get_current_user)
+):
+    """List all CV versions for a candidate"""
+    
+    # Get candidate to check access
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify job access
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+        
+        # Check permission to view candidates
+        has_permission = await check_permission(current_user, "can_view_candidates", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_candidates required"
+            )
+    
+    # Build query
+    query = {"candidate_id": candidate_id}
+    
+    # Filter out deleted versions for non-admin users
+    if not include_deleted or current_user["role"] not in ["admin", "recruiter"]:
+        query["deleted_at"] = None
+    
+    versions = await db.candidate_cv_versions.find(
+        query,
+        {"_id": 0}
+    ).sort("version_number", -1).to_list(1000)
+    
+    return [CVVersionListItem(
+        version_id=v["version_id"],
+        version_number=v["version_number"],
+        source_filename=v["source_filename"],
+        uploaded_by_email=v["uploaded_by_email"],
+        uploaded_at=v["uploaded_at"],
+        is_active=v["is_active"],
+        deleted_at=v.get("deleted_at"),
+        delete_type=v.get("delete_type")
+    ) for v in versions]
+
+@api_router.get("/candidates/{candidate_id}/cv/versions/{version_id}")
+async def get_cv_version_file(
+    candidate_id: str,
+    version_id: str,
+    redacted: bool = True,
+    current_user: dict = Depends(get_current_user)
+):
+    """View a specific CV version (file content)"""
+    
+    # Get version
+    version = await db.candidate_cv_versions.find_one(
+        {"version_id": version_id, "candidate_id": candidate_id},
+        {"_id": 0}
+    )
+    if not version:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="CV version not found"
+        )
+    
+    # Get candidate to check access
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+        
+        # Check CV viewing permissions
+        if redacted:
+            has_permission = await check_permission(current_user, "can_view_redacted_cv", current_user.get("client_id"))
+        else:
+            has_permission = await check_permission(current_user, "can_view_full_cv", current_user.get("client_id"))
+        
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: {'can_view_redacted_cv' if redacted else 'can_view_full_cv'} required"
+            )
+        
+        # Force redacted for client users without full CV permission
+        if not await check_permission(current_user, "can_view_full_cv", current_user.get("client_id")):
+            redacted = True
+    
+    # Return version details (could extend to serve file content if needed)
+    return {
+        "version_id": version["version_id"],
+        "version_number": version["version_number"],
+        "file_url": version["file_url"],
+        "source_filename": version["source_filename"],
+        "uploaded_at": version["uploaded_at"],
+        "uploaded_by": version["uploaded_by_email"],
+        "is_active": version["is_active"],
+        "ai_parsed_data": version.get("ai_parsed_data") if not redacted else None,
+        "fit_score": version.get("fit_score")
+    }
+
+@api_router.delete("/candidates/{candidate_id}/cv/versions/{version_id}")
+async def delete_cv_version(
+    candidate_id: str,
+    version_id: str,
+    mode: str = "soft",  # "soft" or "hard"
+    current_user: dict = Depends(get_current_user)
+):
+    """Delete a CV version (Admin only)"""
+    
+    # Only admin can delete versions
+    if current_user["role"] not in ["admin"]:
+        await log_audit_event(
+            user_id=current_user.get("user_id", current_user["email"]),
+            user_email=current_user["email"],
+            user_role=current_user["role"],
+            action_type="ACCESS_DENIED",
+            entity_type="candidate_cv",
+            entity_id=version_id,
+            metadata={"required_role": "admin", "attempted_action": "delete_cv_version"}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Arbeit Admin can delete CV versions"
+        )
+    
+    # Get version
+    version = await db.candidate_cv_versions.find_one(
+        {"version_id": version_id, "candidate_id": candidate_id},
+        {"_id": 0}
+    )
+    if not version:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="CV version not found"
+        )
+    
+    # Cannot delete active version
+    if version["is_active"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete active CV version. Upload a new version first."
+        )
+    
+    if mode == "soft":
+        # Soft delete: mark as deleted but keep data
+        await db.candidate_cv_versions.update_one(
+            {"version_id": version_id},
+            {
+                "$set": {
+                    "deleted_at": datetime.now(timezone.utc).isoformat(),
+                    "delete_type": "soft",
+                    "deleted_by_user_id": current_user["email"]
+                }
+            }
+        )
+        
+        action_type = "CV_SOFT_DELETE"
+        message = "CV version soft deleted (archived)"
+        
+    elif mode == "hard":
+        # Hard delete: remove file and mark as hard deleted
+        file_path = UPLOAD_DIR / Path(version["file_url"]).name
+        if file_path.exists():
+            file_path.unlink()
+        
+        await db.candidate_cv_versions.update_one(
+            {"version_id": version_id},
+            {
+                "$set": {
+                    "deleted_at": datetime.now(timezone.utc).isoformat(),
+                    "delete_type": "hard",
+                    "deleted_by_user_id": current_user["email"],
+                    "file_url": "[HARD_DELETED]"
+                }
+            }
+        )
+        
+        action_type = "CV_HARD_DELETE"
+        message = "CV version hard deleted (file removed)"
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid mode. Use 'soft' or 'hard'"
+        )
+    
+    # Get candidate for client_id
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type=action_type,
+        entity_type="candidate_cv",
+        entity_id=version_id,
+        client_id=job.get("client_id"),
+        metadata={
+            "candidate_id": candidate_id,
+            "version_number": version["version_number"],
+            "delete_mode": mode,
+            "filename": version["source_filename"]
+        },
+        previous_value={
+            "file_url": version["file_url"],
+            "version_number": version["version_number"]
+        }
+    )
+    
+    return {
+        "message": message,
+        "version_id": version_id,
+        "version_number": version["version_number"],
+        "delete_type": mode
+    }
+
+
 # ============ GOVERNANCE ROUTES (RBAC) ============
 
 @api_router.get("/governance/roles", response_model=list[ClientRoleResponse])
