@@ -1059,6 +1059,20 @@ async def create_client(
     
     await db.clients.insert_one(client_doc)
     
+    # Create default roles for this client
+    await create_default_roles_for_client(client_id)
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="CLIENT_CREATE",
+        entity_type="client",
+        entity_id=client_id,
+        new_value={"company_name": client_data.company_name, "status": client_data.status}
+    )
+    
     return ClientResponse(
         client_id=client_id,
         company_name=client_data.company_name,
