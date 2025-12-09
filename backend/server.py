@@ -269,6 +269,23 @@ def redact_text(text: str) -> str:
     
     return text
 
+async def call_openai_directly(system_prompt: str, user_prompt: str, api_key: str) -> str:
+    """Call OpenAI API directly using the official SDK"""
+    try:
+        client = AsyncOpenAI(api_key=api_key)
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.7,
+            max_tokens=2000
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        raise Exception(f"OpenAI API call failed: {str(e)}")
+
 async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedResume:
     """Parse CV using RecruitAssist AI with data priority and repair logic"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
@@ -336,19 +353,14 @@ Rules:
 - If resume cannot be parsed, RETAIN stored data
 - Return ONLY valid JSON, no additional text"""
 
-        chat = LlmChat(
-            api_key=llm_key,
-            session_id=f"cv_parse_{uuid.uuid4().hex[:8]}",
-            system_message=system_prompt
-        ).with_model("openai", "gpt-4o-mini")
-        
         # Build prompt with existing data context
         prompt = f"RESUME TEXT:\n{cv_text}\n\n"
         if existing_data:
             prompt += f"EXISTING STORED DATA:\n{json.dumps(existing_data, indent=2)}\n\n"
         prompt += "Parse or repair the resume data. Return ONLY valid JSON."
         
-        response = await chat.send_message(UserMessage(text=prompt))
+        # Use OpenAI SDK directly
+        response = await call_openai_directly(system_prompt, prompt, llm_key)
         
         # Extract JSON from response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
