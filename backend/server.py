@@ -1181,9 +1181,10 @@ async def create_candidate_manual(
 @api_router.get("/jobs/{job_id}/candidates", response_model=list[CandidateResponse])
 async def list_job_candidates(
     job_id: str,
+    show_rejected: bool = False,
     current_user: dict = Depends(get_current_user)
 ):
-    """List all candidates for a job"""
+    """List all candidates for a job (excluding rejected by default)"""
     # Verify job exists and user has access
     job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
     if not job:
@@ -1200,8 +1201,13 @@ async def list_job_candidates(
                 detail="Access denied"
             )
     
+    # Build query to exclude rejected candidates unless show_rejected is True
+    query = {"job_id": job_id}
+    if not show_rejected:
+        query["status"] = {"$ne": "REJECTED"}
+    
     candidates = await db.candidates.find(
-        {"job_id": job_id},
+        query,
         {"_id": 0}
     ).to_list(1000)
     
