@@ -1,4 +1,5 @@
 import pytest
+import pytest_asyncio
 import sys
 from pathlib import Path
 from httpx import AsyncClient, ASGITransport
@@ -7,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'backend'))
 
 from server import app, hash_password
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_app(test_db):
     """Override app database with test database"""
     import server
@@ -16,14 +17,14 @@ async def test_app(test_db):
     yield app
     server.db = original_db
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def client(test_app):
     """HTTP client for testing"""
     transport = ASGITransport(app=test_app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def users_with_tokens(client, seed_test_client):
     """Create users of all roles and return their tokens"""
     users = [

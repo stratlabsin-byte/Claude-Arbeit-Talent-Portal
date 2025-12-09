@@ -1,4 +1,5 @@
 import pytest
+import pytest_asyncio
 import sys
 from pathlib import Path
 from httpx import AsyncClient, ASGITransport
@@ -11,7 +12,7 @@ import os
 # Override database for testing
 from motor.motor_asyncio import AsyncIOMotorClient
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_app(test_db):
     """Override app database with test database"""
     # Replace the db in server module
@@ -24,7 +25,7 @@ async def test_app(test_db):
     # Restore original db
     server.db = original_db
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def client(test_app):
     """HTTP client for testing"""
     transport = ASGITransport(app=test_app)
@@ -168,7 +169,7 @@ class TestAuthLogin:
     async def test_login_success_client_user(self, client, seed_test_client):
         """Test successful login with client user credentials"""
         await self.create_test_user(
-            seed_test_client,  # This is actually the db fixture
+            seed_test_client,
             "client@test.com",
             "client123",
             "client_user",

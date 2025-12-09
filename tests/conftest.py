@@ -1,4 +1,5 @@
 import pytest
+import pytest_asyncio
 import asyncio
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'backend'))
 ROOT_DIR = Path(__file__).parent.parent / 'backend'
 load_dotenv(ROOT_DIR / '.env')
 
+pytest_plugins = ('pytest_asyncio',)
+
 @pytest.fixture(scope="session")
 def event_loop():
     """Create an instance of the default event loop for the test session."""
@@ -20,7 +23,7 @@ def event_loop():
     yield loop
     loop.close()
 
-@pytest.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session")
 async def mongo_client():
     """Create MongoDB client for tests"""
     mongo_url = os.environ['MONGO_URL']
@@ -28,7 +31,7 @@ async def mongo_client():
     yield client
     client.close()
 
-@pytest.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session")
 async def test_db(mongo_client):
     """Get test database"""
     db_name = "test_arbeit_phase1"
@@ -37,14 +40,14 @@ async def test_db(mongo_client):
     # Cleanup after all tests
     await mongo_client.drop_database(db_name)
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def clean_db(test_db):
     """Clean database before each test"""
     # Drop all collections
     collections = await test_db.list_collection_names()
     for collection in collections:
         await test_db[collection].drop()
-    return test_db
+    yield test_db
 
 @pytest.fixture
 def test_client_data():
@@ -56,11 +59,11 @@ def test_client_data():
         "created_at": "2025-01-01T00:00:00"
     }
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def seed_test_client(clean_db, test_client_data):
     """Seed a test client"""
     await clean_db.clients.insert_one(test_client_data)
-    return clean_db
+    yield clean_db
 
 @pytest.fixture
 def sample_users():
