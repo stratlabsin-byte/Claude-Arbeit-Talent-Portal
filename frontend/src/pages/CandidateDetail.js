@@ -350,6 +350,32 @@ export const CandidateDetail = () => {
           )}
         </Card>
 
+        {/* Resume Version Management Section */}
+        <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl" style={{ backgroundColor: '#F7F5F1' }}>
+          <CardHeader
+            className="bg-gradient-to-r from-amber-600 to-amber-700 text-white cursor-pointer"
+            onClick={() => toggleSection('versions')}
+          >
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <FileText className="h-6 w-6" />
+                <CardTitle className="text-xl">Resume Versions & AI Data</CardTitle>
+              </div>
+              {expandedSections.versions ? <ChevronUp /> : <ChevronDown />}
+            </div>
+          </CardHeader>
+          {expandedSections.versions && (
+            <CardContent className="p-6">
+              <ResumeVersionManagement
+                candidateId={candidate.candidate_id}
+                token={token}
+                userRole={user?.role}
+                onVersionChange={fetchCandidateDetails}
+              />
+            </CardContent>
+          )}
+        </Card>
+
         {/* Review & Activity Section (Phase 5) */}
         <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl">
           <CardHeader
