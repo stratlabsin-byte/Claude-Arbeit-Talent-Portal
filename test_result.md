@@ -807,7 +807,7 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Phase 5 Review Workflow - COMPLETE: All frontend components implemented and backend APIs tested successfully"
+    - "Phase 6 Story View & PDF Export - COMPLETE: All backend endpoints tested successfully with 100% pass rate"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
