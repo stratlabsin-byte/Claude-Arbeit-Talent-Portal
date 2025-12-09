@@ -1332,6 +1332,15 @@ async def list_jobs(
     current_user: dict = Depends(get_current_user)
 ):
     """List job requirements with tenant filtering"""
+    # Check permission to view jobs
+    if current_user["role"] == "client_user":
+        has_permission = await check_permission(current_user, "can_view_jobs", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_jobs required"
+            )
+    
     query = {}
     
     # Tenant filtering
