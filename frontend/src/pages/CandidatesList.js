@@ -139,10 +139,11 @@ export const CandidatesList = () => {
         </div>
 
         {/* Status Filter Chips */}
-        <div className="flex gap-2 mb-6 flex-wrap">
-          {['All', 'NEW', 'PIPELINE', 'APPROVED', 'REJECTED'].map((status) => (
-            <button
-              key={status}
+        <div className="flex justify-between items-center mb-6 flex-wrap gap-4">
+          <div className="flex gap-2 flex-wrap">
+            {['All', 'NEW', 'PIPELINE', 'APPROVED', 'REJECTED'].map((status) => (
+              <button
+                key={status}
               onClick={() => setStatusFilter(status)}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-all transform hover:scale-105 ${
                 statusFilter === status
