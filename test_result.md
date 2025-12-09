@@ -510,6 +510,180 @@ backend:
           agent: "testing"
           comment: "Tenant isolation working correctly - client users can only access candidates from their own jobs, proper 403 responses for unauthorized access"
 
+  - task: "Job CRUD Operations - Create Job"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Job creation working correctly with all fields (title, location, employment_type, experience_range, salary_range, work_model, required_skills, description) properly saved and returned with status 200"
+
+  - task: "Job CRUD Operations - Update Job (PRIMARY FIX)"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "main"
+          comment: "Job update functionality was broken - updates not persisting correctly"
+        - working: true
+          agent: "testing"
+          comment: "CONFIRMED FIXED: Job updates working correctly for both recruiter and client users. Changes persist in database, proper status 200 responses. Tested title and description updates successfully"
+
+  - task: "Job CRUD Operations - View Job"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Job viewing working correctly for both recruiter and client users. All job fields display correctly with proper data structure"
+
+  - task: "Job Multi-tenant Isolation"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Multi-tenant isolation working correctly - Client A cannot view or update Client B's jobs (proper 403 responses). Recruiters can view all jobs as expected"
+
+  - task: "CV File Upload and Storage"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "CV upload working correctly - files saved to /app/backend/uploads/, cv_file_url properly set with /api/uploads/ prefix, database entries created successfully"
+
+  - task: "CV File Accessibility"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "CV files accessible via GET request with status 200 and correct MIME type application/pdf. Direct file access working through cv_file_url"
+
+  - task: "CV Viewer Iframe Functionality (PRIMARY FIX)"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "main"
+          comment: "CV viewer iframe loading was broken - PDF not accessible or incorrect URL format"
+        - working: true
+          agent: "testing"
+          comment: "CONFIRMED FIXED: CV viewer iframe functionality working correctly. PDF files accessible via /api/uploads/{candidate_id}.pdf with proper MIME type. Iframe src URLs properly formatted and functional"
+
+  - task: "CV Viewer Full Access (Recruiter)"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Recruiter full CV access working correctly - unredacted content with original contact information (emails, phones, LinkedIn URLs) visible"
+
+  - task: "CV Viewer Redacted Access (Client)"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Client redacted CV access working correctly - PII properly masked with [EMAIL REDACTED], [PHONE REDACTED], [LINKEDIN REDACTED] placeholders"
+
+  - task: "CV Viewer Toggle Functionality"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "CV viewer toggle between Full and Redacted views working correctly for recruiters. Both redacted=true and redacted=false parameters function properly"
+
+  - task: "Regression - Candidate Creation"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Regression test passed - candidate creation still working correctly after job/CV fixes. Manual candidate creation functional with all fields"
+
+  - task: "Regression - AI Story Generation"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Regression test passed - AI story generation not affected by job/CV fixes. Stories generated with proper headline, summary, and fit_score"
+
+  - task: "Regression - Job Listing and Filtering"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Regression test passed - job listing and filtering functionality unaffected. Basic listing and status filtering working correctly"
+
+  - task: "Regression - Candidate Listing for Jobs"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Regression test passed - candidate listing for jobs working correctly. Job-specific candidate lists returned properly"
+
 frontend:
   - task: "Dashboard Navigation Tests"
     implemented: true
