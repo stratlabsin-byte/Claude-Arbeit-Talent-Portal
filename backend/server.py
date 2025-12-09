@@ -1249,6 +1249,15 @@ async def create_job(
     """Create a new job requirement"""
     import uuid
     
+    # Check permission to create jobs
+    if current_user["role"] == "client_user":
+        has_permission = await check_permission(current_user, "can_create_jobs", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_create_jobs required"
+            )
+    
     # Determine client_id based on user role
     if current_user["role"] == "client_user":
         # Client users can only create jobs for their own client
