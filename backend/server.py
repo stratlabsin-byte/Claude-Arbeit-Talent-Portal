@@ -1120,9 +1120,15 @@ async def upload_candidate_cv(
     # Save CV file
     cv_url = await save_cv_file(file, candidate_id)
     
-    # Extract text from CV (simple text extraction for now)
-    cv_text = f"CV for parsing - File: {file.filename}"
-    # In production, use PyPDF2 or similar for actual text extraction
+    # Extract text from CV
+    try:
+        # Read file content
+        await file.seek(0)  # Reset file pointer
+        file_content = await file.read()
+        cv_text = file_content.decode('utf-8', errors='ignore')
+    except Exception as e:
+        print(f"Error reading file: {e}")
+        cv_text = f"CV Upload - {file.filename}"
     
     # Parse CV with AI
     parsed_resume = await parse_cv_with_ai(cv_text)
