@@ -438,7 +438,9 @@ Generate the story. Return ONLY valid JSON.'''
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
-        print(f"AI story generation error: {e}")
+        print(f"[ERROR] AI story generation error: {e}")
+        import traceback
+        print(f"[ERROR] Traceback: {traceback.format_exc()}")
         # Return default story if generation fails
         return CandidateStory(
             headline=f"Candidate for {job_data.get('title', 'Position')}",
