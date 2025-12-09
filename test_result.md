@@ -399,6 +399,117 @@ backend:
           agent: "testing"
           comment: "Error handling works correctly: 404 for non-existent candidates, 422 for invalid actions, proper validation"
 
+  - task: "Story Regeneration - Admin Access"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: "Initial test failed with 500 error due to Pydantic model serialization issue in MongoDB update"
+        - working: true
+          agent: "testing"
+          comment: "Fixed serialization bug by adding .model_dump() to convert Pydantic model to dict before MongoDB storage. POST /api/candidates/{candidate_id}/story/regenerate working correctly for admin users"
+
+  - task: "Story Regeneration - Recruiter Access"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "POST /api/candidates/{candidate_id}/story/regenerate working correctly for recruiter users with proper AI story generation and timestamp updates"
+
+  - task: "Story Regeneration - Client User Forbidden"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Client users correctly receive 403 forbidden when attempting to regenerate stories, proper role-based access control implemented"
+
+  - task: "PDF Export - All User Roles"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "GET /api/candidates/{candidate_id}/story/export working correctly for admin, recruiter, and client users with proper PDF generation and headers"
+
+  - task: "PDF Export - Response Headers"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "PDF export returns correct Content-Type (application/pdf) and Content-Disposition (attachment) headers with proper filename format"
+
+  - task: "PDF Export - File Validation"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "PDF files generated are valid with size >1000 bytes and proper filename format including candidate name and ID"
+
+  - task: "Story Regeneration - Timestamp Updates"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Story regeneration correctly updates story_last_generated timestamp and returns new AI story in response"
+
+  - task: "Phase 6 Error Handling"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Error handling works correctly: 404 for non-existent candidates in both regenerate and export endpoints"
+
+  - task: "Phase 6 Tenant Isolation"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Tenant isolation working correctly - client users can only access candidates from their own jobs, proper 403 responses for unauthorized access"
+
 frontend:
   - task: "Dashboard Navigation Tests"
     implemented: true
