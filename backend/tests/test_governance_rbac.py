@@ -96,7 +96,7 @@ class RBACTestSuite:
         
         # Client B
         resp_b = requests.post(f"{API_URL}/clients", headers=headers, json={
-            "company_name": "RBAC Test Corp B",
+            "company_name": f"RBAC Test Corp B {timestamp}",
             "status": "active"
         })
         
