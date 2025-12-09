@@ -1646,8 +1646,15 @@ async def create_candidate_manual(
     current_user: dict = Depends(get_current_user)
 ):
     """Create candidate manually without CV upload"""
-    # Only admin/recruiter can create candidates
-    if current_user["role"] not in ["admin", "recruiter"]:
+    # Check permission to create candidates
+    if current_user["role"] == "client_user":
+        has_permission = await check_permission(current_user, "can_create_candidates", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_create_candidates required"
+            )
+    elif current_user["role"] not in ["admin", "recruiter"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only admin/recruiter can create candidates"
