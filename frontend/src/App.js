@@ -131,6 +131,20 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/governance"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <GovernanceLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="roles" element={<RolesPermissions />} />
+            <Route path="assignments" element={<RoleAssignments />} />
+            <Route path="matrix" element={<AccessMatrix />} />
+            <Route path="audit" element={<AuditLogs />} />
+            <Route index element={<Navigate to="roles" replace />} />
+          </Route>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
