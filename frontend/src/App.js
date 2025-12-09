@@ -7,6 +7,8 @@ import { Login } from './pages/Login';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { RecruiterDashboard } from './pages/RecruiterDashboard';
 import { ClientDashboard } from './pages/ClientDashboard';
+import { ClientsList } from './pages/ClientsList';
+import { ClientDetail } from './pages/ClientDetail';
 import { Unauthorized } from './pages/Unauthorized';
 import { Toaster } from './components/ui/sonner';
 import { useAuth } from './contexts/AuthContext';
