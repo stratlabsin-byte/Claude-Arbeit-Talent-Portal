@@ -101,6 +101,22 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/jobs/:jobId/candidates"
+            element={
+              <ProtectedRoute>
+                <CandidatesList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/candidates/:candidateId"
+            element={
+              <ProtectedRoute>
+                <CandidateDetail />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
