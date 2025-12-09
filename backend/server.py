@@ -92,6 +92,55 @@ class ClientUserCreate(BaseModel):
     password: str
     name: str
 
+# Phase 3: Job Requirements Models
+class ExperienceRange(BaseModel):
+    min_years: int = Field(ge=0)
+    max_years: int = Field(ge=0)
+
+class SalaryRange(BaseModel):
+    min_amount: Optional[int] = None
+    max_amount: Optional[int] = None
+    currency: str = "USD"
+
+class JobCreate(BaseModel):
+    title: str
+    location: str
+    employment_type: Literal["Full-time", "Part-time", "Contract"]
+    experience_range: ExperienceRange
+    salary_range: Optional[SalaryRange] = None
+    work_model: Literal["Onsite", "Hybrid", "Remote"]
+    required_skills: list[str] = []
+    description: str
+    status: Literal["Draft", "Active", "Closed"] = "Active"
+    client_id: Optional[str] = None  # Optional, will be set from token for client_user
+
+class JobUpdate(BaseModel):
+    title: Optional[str] = None
+    location: Optional[str] = None
+    employment_type: Optional[Literal["Full-time", "Part-time", "Contract"]] = None
+    experience_range: Optional[ExperienceRange] = None
+    salary_range: Optional[SalaryRange] = None
+    work_model: Optional[Literal["Onsite", "Hybrid", "Remote"]] = None
+    required_skills: Optional[list[str]] = None
+    description: Optional[str] = None
+    status: Optional[Literal["Draft", "Active", "Closed"]] = None
+
+class JobResponse(BaseModel):
+    job_id: str
+    client_id: str
+    title: str
+    location: str
+    employment_type: str
+    experience_range: ExperienceRange
+    salary_range: Optional[SalaryRange] = None
+    work_model: str
+    required_skills: list[str]
+    description: str
+    status: str
+    created_at: str
+    created_by: str
+    company_name: Optional[str] = None  # Populated from client lookup
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
