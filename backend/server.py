@@ -1408,6 +1408,13 @@ async def get_job(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
+        # Check permission to view jobs
+        has_permission = await check_permission(current_user, "can_view_jobs", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_jobs required"
+            )
     
     # Get client info
     client = await db.clients.find_one({"client_id": job["client_id"]})
