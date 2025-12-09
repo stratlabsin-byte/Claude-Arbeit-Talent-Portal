@@ -48,6 +48,22 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/clients"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'recruiter']}>
+                <ClientsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/clients/:clientId"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'recruiter']}>
+                <ClientDetail />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
