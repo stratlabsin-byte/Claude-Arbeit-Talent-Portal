@@ -162,7 +162,7 @@ class RBACTestSuite:
             assignment_resp = requests.post(f"{API_URL}/governance/user-roles",
                 headers=headers,
                 json={
-                    "user_id": "interviewer@testcorpa.com",
+                    "user_id": test_email,
                     "client_role_id": self.test_data['interviewer_role_id']
                 }
             )
