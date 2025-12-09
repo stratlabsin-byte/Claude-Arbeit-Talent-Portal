@@ -11,6 +11,7 @@ import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, 
 import { CandidateStorySection } from '../components/candidates/CandidateStorySection';
 import { CandidateResumeSection } from '../components/candidates/CandidateResumeSection';
 import { CandidateCVViewer } from '../components/candidates/CandidateCVViewer';
+import { ReviewPanel } from '../components/candidates/ReviewPanel';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
