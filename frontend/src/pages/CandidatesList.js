@@ -21,10 +21,11 @@ export const CandidatesList = () => {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [showRejected, setShowRejected] = useState(false);
 
   useEffect(() => {
     fetchJobAndCandidates();
-  }, [jobId]);
+  }, [jobId, showRejected]);
 
   const fetchJobAndCandidates = async () => {
     try {
@@ -34,10 +35,11 @@ export const CandidatesList = () => {
       });
       setJob(jobResponse.data);
 
-      // Fetch candidates
-      const candidatesResponse = await axios.get(`${API}/jobs/${jobId}/candidates`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      // Fetch candidates with show_rejected parameter
+      const candidatesResponse = await axios.get(
+        `${API}/jobs/${jobId}/candidates?show_rejected=${showRejected}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       setCandidates(candidatesResponse.data);
     } catch (error) {
       console.error('Failed to fetch data:', error);
