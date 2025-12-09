@@ -63,17 +63,24 @@ export const ClientDashboard = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
-                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="client-feature-jobs">
+                <Card 
+                  className="border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="client-feature-jobs"
+                  onClick={() => navigate('/jobs')}
+                >
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">My Job Requirements</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 3</p>
+                    <p className="text-gray-600 text-sm">Create and manage job postings</p>
+                    <Button className="mt-3 bg-blue-900 hover:bg-blue-800 w-full">
+                      Open
+                    </Button>
                   </CardContent>
                 </Card>
 
                 <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="client-feature-candidates">
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">Review Candidates</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 6</p>
+                    <p className="text-gray-600 text-sm">Coming in Phase 4+</p>
                   </CardContent>
                 </Card>
 
