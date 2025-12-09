@@ -142,10 +142,14 @@ class RBACTestSuite:
         headers = {"Authorization": f"Bearer {self.tokens['admin']}"}
         
         # Create test user for Client A with Interviewer role (read-only)
+        import time
+        timestamp = int(time.time())
+        test_email = f"interviewer{timestamp}@testcorpa.com"
+        
         user_resp = requests.post(f"{API_URL}/clients/{self.test_data['client_a_id']}/users",
             headers=headers,
             json={
-                "email": "interviewer@testcorpa.com",
+                "email": test_email,
                 "password": "test123",
                 "name": "Test Interviewer"
             }
