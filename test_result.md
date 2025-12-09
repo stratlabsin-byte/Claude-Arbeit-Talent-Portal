@@ -312,6 +312,93 @@ backend:
           agent: "testing"
           comment: "Fixed with graceful fallback handling - AI features work with fallback when LLM key invalid"
 
+  - task: "Review Creation - All Actions"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "All review actions (APPROVE, PIPELINE, REJECT, COMMENT) work correctly with proper validation and response structure"
+
+  - task: "Review Status Updates"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Status updates work correctly: APPROVE/PIPELINE/REJECT actions update candidate status, COMMENT action preserves status"
+
+  - task: "Review Listing and Sorting"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Review listing returns all reviews with correct fields, sorted by timestamp descending (newest first)"
+
+  - task: "Review Permissions - All Roles"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "All user roles (admin, recruiter, client_user) can create reviews with all actions, tenant isolation working"
+
+  - task: "Candidates List Filtering"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: "Found bug: show_rejected filter checking for 'REJECTED' but actual status is 'REJECT'"
+        - working: true
+          agent: "testing"
+          comment: "Fixed filtering bug: Default excludes REJECT status, show_rejected=true includes all candidates"
+
+  - task: "Review Workflow Integration"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Full workflow integration tested: candidate creation → comments → status changes → review history preservation"
+
+  - task: "Review Error Handling"
+    implemented: true
+    working: true
+    file: "server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Error handling works correctly: 404 for non-existent candidates, 422 for invalid actions, proper validation"
+
 frontend:
   - task: "Dashboard Navigation Tests"
     implemented: true
