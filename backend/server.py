@@ -1882,14 +1882,27 @@ async def update_candidate(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
-        # Client users can only update status
-        allowed_fields = {"status"}
+        # Check permissions for client users
         update_dict = update_data.model_dump(exclude_unset=True)
-        if not all(k in allowed_fields for k in update_dict.keys()):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Client users can only update status"
-            )
+        
+        # Check if updating status
+        if "status" in update_dict:
+            has_permission = await check_permission(current_user, "can_update_candidate_status", current_user.get("client_id"))
+            if not has_permission:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Permission denied: can_update_candidate_status required"
+                )
+        
+        # Check if updating other fields
+        other_fields = set(update_dict.keys()) - {"status"}
+        if other_fields:
+            has_permission = await check_permission(current_user, "can_edit_candidates", current_user.get("client_id"))
+            if not has_permission:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Permission denied: can_edit_candidates required"
+                )
     
     update_dict = update_data.model_dump(exclude_unset=True)
     if not update_dict:
