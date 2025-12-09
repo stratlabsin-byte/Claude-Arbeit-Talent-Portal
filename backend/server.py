@@ -71,6 +71,27 @@ class UserInDB(BaseModel):
     password_hash: str
     created_at: str
 
+# Phase 2: Client Management Models
+class ClientCreate(BaseModel):
+    company_name: str
+    status: Literal["active", "inactive"] = "active"
+
+class ClientUpdate(BaseModel):
+    company_name: Optional[str] = None
+    status: Optional[Literal["active", "inactive"]] = None
+
+class ClientResponse(BaseModel):
+    client_id: str
+    company_name: str
+    status: str
+    created_at: str
+    user_count: Optional[int] = 0
+
+class ClientUserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
