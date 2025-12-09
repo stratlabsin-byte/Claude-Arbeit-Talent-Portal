@@ -94,6 +94,20 @@ export const AdminDashboard = () => {
                     </Button>
                   </CardContent>
                 </Card>
+
+                <Card 
+                  className="border-2 border-amber-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="admin-feature-governance"
+                  onClick={() => navigate('/governance')}
+                >
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-amber-900 mb-2">⚙️ Governance</h3>
+                    <p className="text-gray-600 text-sm">RBAC, Audit Logs & Access Control</p>
+                    <Button className="mt-3 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white w-full">
+                      Open
+                    </Button>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           </CardContent>
