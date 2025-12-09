@@ -96,9 +96,23 @@ export const CandidateCVViewer = ({ candidateId, canViewFull }) => {
               <FileText className="h-5 w-5 text-blue-600" />
               <h4 className="font-semibold text-gray-900">CV Content</h4>
             </div>
-            <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono leading-relaxed">
-              {cvData.cv_text}
-            </pre>
+            {/* Check if content looks like binary/PDF data */}
+            {cvData.cv_text.startsWith('%PDF') || cvData.cv_text.includes('��') || cvData.cv_text.length > 5000 ? (
+              <div className="text-center py-8">
+                <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                <p className="text-gray-600 mb-4">
+                  This appears to be a PDF or binary file. 
+                  The full document cannot be previewed here.
+                </p>
+                <p className="text-sm text-gray-500">
+                  Resume data has been parsed and is visible in the sections above.
+                </p>
+              </div>
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono leading-relaxed max-h-[500px] overflow-y-auto">
+                {cvData.cv_text}
+              </pre>
+            )}
           </div>
         </div>
       ) : (
