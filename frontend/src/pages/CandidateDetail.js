@@ -29,6 +29,7 @@ export const CandidateDetail = () => {
     story: true,
     resume: true,
     cv: false,
+    versions: false,
     reviews: true
   });
 
