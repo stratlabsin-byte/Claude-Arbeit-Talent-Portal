@@ -116,6 +116,14 @@ export const JobDetail = () => {
             {/* Actions */}
             <div className="flex gap-2 mb-6">
               <Button
+                onClick={() => navigate(`/jobs/${jobId}/candidates`)}
+                className="bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700"
+                data-testid="view-candidates-button"
+              >
+                <UserCheck className="h-4 w-4 mr-2" />
+                View Candidates
+              </Button>
+              <Button
                 onClick={() => navigate(`/jobs/${jobId}/edit`)}
                 className="bg-blue-900 hover:bg-blue-800"
                 data-testid="edit-job-button"
