@@ -8,15 +8,19 @@ import { Eye, EyeOff, FileText } from 'lucide-react';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-export const CandidateCVViewer = ({ candidateId, canViewFull }) => {
+export const CandidateCVViewer = ({ candidateId, canViewFull, cvFileUrl }) => {
   const { token } = useAuth();
   const [cvData, setCvData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState(canViewFull ? 'full' : 'redacted');
 
   useEffect(() => {
-    fetchCV();
-  }, [candidateId, viewMode]);
+    if (!cvFileUrl) {
+      fetchCV();
+    } else {
+      setLoading(false);
+    }
+  }, [candidateId, viewMode, cvFileUrl]);
 
   const fetchCV = async () => {
     try {
