@@ -424,16 +424,35 @@ Generate the story. Return ONLY valid JSON.'''
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
+        print(f"[DEBUG] AI Story Response: {response[:800]}")
+        
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             story_data = json.loads(json_match.group())
-            # Handle null values
+            print(f"[DEBUG] Parsed story data: {story_data}")
+            
+            # Only apply defaults if values are truly missing (not just zero)
             if story_data.get('fit_score') is None:
-                story_data['fit_score'] = 75
+                # Calculate basic fit score if AI didn't provide one
+                candidate_skills = set([s.lower() for s in candidate_data.get('skills', [])])
+                job_skills = set([s.lower() for s in job_data.get('required_skills', [])])
+                if candidate_skills and job_skills:
+                    skill_match = len(candidate_skills & job_skills) / len(job_skills) * 100
+                    story_data['fit_score'] = int(min(skill_match * 0.45 + 50, 100))  # Basic calculation
+                else:
+                    story_data['fit_score'] = 50
+            
             if not story_data.get('headline'):
                 story_data['headline'] = f"Candidate for {job_data.get('title', 'Position')}"
             if not story_data.get('summary'):
                 story_data['summary'] = "Professional candidate profile"
+            if not story_data.get('highlights'):
+                story_data['highlights'] = []
+            if not story_data.get('timeline'):
+                story_data['timeline'] = []
+            if not story_data.get('skills'):
+                story_data['skills'] = candidate_data.get('skills', [])[:10]
+                
             return CandidateStory(**story_data)
         else:
             raise ValueError("No JSON found in response")
