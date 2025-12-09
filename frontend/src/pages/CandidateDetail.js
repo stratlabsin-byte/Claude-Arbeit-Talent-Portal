@@ -28,7 +28,7 @@ export const CandidateDetail = () => {
     story: true,
     resume: true,
     cv: false,
-    comments: false
+    reviews: true
   });
 
   useEffect(() => {
