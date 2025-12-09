@@ -79,7 +79,39 @@ export const CandidateCVViewer = ({ candidateId, canViewFull, cvFileUrl }) => {
       )}
 
       {/* CV Content */}
-      {cvData?.cv_text ? (
+      {cvFileUrl ? (
+        <div className="relative">
+          {viewMode === 'redacted' && (
+            <div className="mb-4 p-3 bg-yellow-50 border-l-4 border-yellow-500 rounded">
+              <div className="flex items-start gap-2">
+                <EyeOff className="h-5 w-5 text-yellow-600 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-yellow-900">Redacted View</p>
+                  <p className="text-sm text-yellow-800">
+                    Contact information is masked in the preview.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border-2 border-gray-200 rounded-lg shadow-inner overflow-hidden">
+            <div className="flex items-center gap-2 p-4 border-b border-gray-200 bg-gray-50">
+              <FileText className="h-5 w-5 text-blue-600" />
+              <h4 className="font-semibold text-gray-900">CV Document</h4>
+            </div>
+            {/* Render CV file in iframe */}
+            <div className="relative" style={{ height: '600px' }}>
+              <iframe
+                src={`${BACKEND_URL}${cvFileUrl}`}
+                className="w-full h-full"
+                title="CV Document"
+                style={{ border: 'none' }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : cvData?.cv_text ? (
         <div className="relative">
           {cvData.is_redacted && (
             <div className="mb-4 p-3 bg-yellow-50 border-l-4 border-yellow-500 rounded">
@@ -100,23 +132,9 @@ export const CandidateCVViewer = ({ candidateId, canViewFull, cvFileUrl }) => {
               <FileText className="h-5 w-5 text-blue-600" />
               <h4 className="font-semibold text-gray-900">CV Content</h4>
             </div>
-            {/* Check if content looks like binary/PDF data */}
-            {cvData.cv_text.startsWith('%PDF') || cvData.cv_text.includes('��') || cvData.cv_text.length > 5000 ? (
-              <div className="text-center py-8">
-                <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                <p className="text-gray-600 mb-4">
-                  This appears to be a PDF or binary file. 
-                  The full document cannot be previewed here.
-                </p>
-                <p className="text-sm text-gray-500">
-                  Resume data has been parsed and is visible in the sections above.
-                </p>
-              </div>
-            ) : (
-              <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono leading-relaxed max-h-[500px] overflow-y-auto">
-                {cvData.cv_text}
-              </pre>
-            )}
+            <pre className="whitespace-pre-wrap text-sm text-gray-700 font-mono leading-relaxed max-h-[500px] overflow-y-auto">
+              {cvData.cv_text}
+            </pre>
           </div>
         </div>
       ) : (
