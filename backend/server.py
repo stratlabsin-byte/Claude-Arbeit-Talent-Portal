@@ -540,6 +540,266 @@ async def create_client_user(
         client_id=client_id
     )
 
+# ============ JOB REQUIREMENTS (Phase 3) ============
+
+@api_router.post("/jobs", response_model=JobResponse)
+async def create_job(
+    job_data: JobCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a new job requirement"""
+    import uuid
+    
+    # Determine client_id based on user role
+    if current_user["role"] == "client_user":
+        # Client users can only create jobs for their own client
+        client_id = current_user["client_id"]
+    elif current_user["role"] in ["admin", "recruiter"]:
+        # Admin/recruiter must specify client_id
+        if not job_data.client_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="client_id is required for admin/recruiter"
+            )
+        client_id = job_data.client_id
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid role"
+        )
+    
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    # Generate job_id
+    job_id = f"job_{uuid.uuid4().hex[:8]}"
+    
+    job_doc = {
+        "job_id": job_id,
+        "client_id": client_id,
+        "title": job_data.title,
+        "location": job_data.location,
+        "employment_type": job_data.employment_type,
+        "experience_range": job_data.experience_range.model_dump(),
+        "salary_range": job_data.salary_range.model_dump() if job_data.salary_range else None,
+        "work_model": job_data.work_model,
+        "required_skills": job_data.required_skills,
+        "description": job_data.description,
+        "status": job_data.status,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": current_user["email"]
+    }
+    
+    await db.jobs.insert_one(job_doc)
+    
+    return JobResponse(
+        job_id=job_id,
+        client_id=client_id,
+        title=job_data.title,
+        location=job_data.location,
+        employment_type=job_data.employment_type,
+        experience_range=job_data.experience_range,
+        salary_range=job_data.salary_range,
+        work_model=job_data.work_model,
+        required_skills=job_data.required_skills,
+        description=job_data.description,
+        status=job_data.status,
+        created_at=job_doc["created_at"],
+        created_by=current_user["email"],
+        company_name=client["company_name"]
+    )
+
+@api_router.get("/jobs", response_model=list[JobResponse])
+async def list_jobs(
+    skip: int = 0,
+    limit: int = 100,
+    search: Optional[str] = None,
+    client_id: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """List job requirements with tenant filtering"""
+    query = {}
+    
+    # Tenant filtering
+    if current_user["role"] == "client_user":
+        # Client users can only see their own jobs
+        query["client_id"] = current_user["client_id"]
+    elif current_user["role"] in ["admin", "recruiter"]:
+        # Admin/recruiter can filter by client_id or see all
+        if client_id:
+            query["client_id"] = client_id
+    
+    # Search by title or skills
+    if search:
+        query["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"required_skills": {"$regex": search, "$options": "i"}}
+        ]
+    
+    # Filter by status
+    if status:
+        query["status"] = status
+    
+    jobs = await db.jobs.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
+    
+    # Populate company names
+    result = []
+    for job in jobs:
+        client = await db.clients.find_one({"client_id": job["client_id"]})
+        result.append(JobResponse(
+            job_id=job["job_id"],
+            client_id=job["client_id"],
+            title=job["title"],
+            location=job["location"],
+            employment_type=job["employment_type"],
+            experience_range=ExperienceRange(**job["experience_range"]),
+            salary_range=SalaryRange(**job["salary_range"]) if job.get("salary_range") else None,
+            work_model=job["work_model"],
+            required_skills=job["required_skills"],
+            description=job["description"],
+            status=job["status"],
+            created_at=job["created_at"],
+            created_by=job["created_by"],
+            company_name=client["company_name"] if client else None
+        ))
+    
+    return result
+
+@api_router.get("/jobs/{job_id}", response_model=JobResponse)
+async def get_job(
+    job_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get a specific job requirement"""
+    job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Get client info
+    client = await db.clients.find_one({"client_id": job["client_id"]})
+    
+    return JobResponse(
+        job_id=job["job_id"],
+        client_id=job["client_id"],
+        title=job["title"],
+        location=job["location"],
+        employment_type=job["employment_type"],
+        experience_range=ExperienceRange(**job["experience_range"]),
+        salary_range=SalaryRange(**job["salary_range"]) if job.get("salary_range") else None,
+        work_model=job["work_model"],
+        required_skills=job["required_skills"],
+        description=job["description"],
+        status=job["status"],
+        created_at=job["created_at"],
+        created_by=job["created_by"],
+        company_name=client["company_name"] if client else None
+    )
+
+@api_router.put("/jobs/{job_id}", response_model=JobResponse)
+async def update_job(
+    job_id: str,
+    job_data: JobUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update a job requirement"""
+    job = await db.jobs.find_one({"job_id": job_id})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    update_data = job_data.model_dump(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No update data provided"
+        )
+    
+    # Convert nested models to dicts
+    if "experience_range" in update_data:
+        update_data["experience_range"] = update_data["experience_range"].model_dump()
+    if "salary_range" in update_data and update_data["salary_range"]:
+        update_data["salary_range"] = update_data["salary_range"].model_dump()
+    
+    await db.jobs.update_one(
+        {"job_id": job_id},
+        {"$set": update_data}
+    )
+    
+    updated_job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
+    client = await db.clients.find_one({"client_id": updated_job["client_id"]})
+    
+    return JobResponse(
+        job_id=updated_job["job_id"],
+        client_id=updated_job["client_id"],
+        title=updated_job["title"],
+        location=updated_job["location"],
+        employment_type=updated_job["employment_type"],
+        experience_range=ExperienceRange(**updated_job["experience_range"]),
+        salary_range=SalaryRange(**updated_job["salary_range"]) if updated_job.get("salary_range") else None,
+        work_model=updated_job["work_model"],
+        required_skills=updated_job["required_skills"],
+        description=updated_job["description"],
+        status=updated_job["status"],
+        created_at=updated_job["created_at"],
+        created_by=updated_job["created_by"],
+        company_name=client["company_name"] if client else None
+    )
+
+@api_router.patch("/jobs/{job_id}/close")
+async def close_job(
+    job_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Close a job requirement"""
+    job = await db.jobs.find_one({"job_id": job_id})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    await db.jobs.update_one(
+        {"job_id": job_id},
+        {"$set": {"status": "Closed"}}
+    )
+    
+    return {"message": "Job closed successfully"}
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
