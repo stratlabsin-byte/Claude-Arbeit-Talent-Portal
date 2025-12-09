@@ -427,6 +427,13 @@ Generate the story. Return ONLY valid JSON.'''
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             story_data = json.loads(json_match.group())
+            # Handle null values
+            if story_data.get('fit_score') is None:
+                story_data['fit_score'] = 75
+            if not story_data.get('headline'):
+                story_data['headline'] = f"Candidate for {job_data.get('title', 'Position')}"
+            if not story_data.get('summary'):
+                story_data['summary'] = "Professional candidate profile"
             return CandidateStory(**story_data)
         else:
             raise ValueError("No JSON found in response")
