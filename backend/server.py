@@ -330,6 +330,45 @@ class UserPermissionMatrix(BaseModel):
     permissions: PermissionSet
 
 
+# ============ CV VERSIONING MODELS ============
+
+class CVVersionCreate(BaseModel):
+    candidate_id: str
+    file_url: str
+    source_filename: str
+    ai_parsed_data: Optional[dict] = None
+    ai_story_json: Optional[dict] = None
+    fit_score: Optional[float] = None
+
+class CVVersionResponse(BaseModel):
+    version_id: str
+    candidate_id: str
+    version_number: int
+    file_url: str
+    source_filename: str
+    uploaded_by_user_id: str
+    uploaded_by_email: str
+    uploaded_at: str
+    is_active: bool
+    ai_parsed_data: Optional[dict] = None
+    ai_story_json: Optional[dict] = None
+    fit_score: Optional[float] = None
+    deleted_at: Optional[str] = None
+    delete_type: Optional[str] = None  # None | "soft" | "hard"
+    deleted_by_user_id: Optional[str] = None
+
+class CVVersionListItem(BaseModel):
+    version_id: str
+    version_number: int
+    source_filename: str
+    uploaded_by_email: str
+    uploaded_at: str
+    is_active: bool
+    deleted_at: Optional[str] = None
+    delete_type: Optional[str] = None
+
+
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
