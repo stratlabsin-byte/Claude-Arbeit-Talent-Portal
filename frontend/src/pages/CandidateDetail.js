@@ -12,6 +12,7 @@ import { CandidateStorySection } from '../components/candidates/CandidateStorySe
 import { CandidateResumeSection } from '../components/candidates/CandidateResumeSection';
 import { CandidateCVViewer } from '../components/candidates/CandidateCVViewer';
 import { ReviewPanel } from '../components/candidates/ReviewPanel';
+import { ResumeVersionManagement } from '../components/candidates/ResumeVersionManagement';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
