@@ -1731,6 +1731,13 @@ async def list_job_candidates(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
+        # Check permission to view candidates
+        has_permission = await check_permission(current_user, "can_view_candidates", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_view_candidates required"
+            )
     
     # Build query to exclude rejected candidates unless show_rejected is True
     query = {"job_id": job_id}
