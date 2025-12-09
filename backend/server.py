@@ -300,15 +300,24 @@ async def generate_candidate_story(candidate_data: dict, job_data: dict) -> Cand
     """Generate AI candidate story"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
-        raise HTTPException(status_code=500, detail="LLM key not configured")
+        # Return fallback story if no LLM key
+        return CandidateStory(
+            headline=f"Candidate for {job_data.get('title', 'Position')}",
+            summary="AI story generation unavailable",
+            timeline=[],
+            skills=candidate_data.get('skills', []),
+            fit_score=75,
+            highlights=["Manual review recommended"]
+        )
     
-    chat = LlmChat(
-        api_key=llm_key,
-        session_id=f"story_gen_{uuid.uuid4().hex[:8]}",
-        system_message="You are a talent storytelling assistant. Create compelling candidate narratives."
-    ).with_model("openai", "gpt-4o-mini")
-    
-    prompt = f'''Create a compelling candidate story for this job match. Return ONLY valid JSON with this structure:
+    try:
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"story_gen_{uuid.uuid4().hex[:8]}",
+            system_message="You are a talent storytelling assistant. Create compelling candidate narratives."
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f'''Create a compelling candidate story for this job match. Return ONLY valid JSON with this structure:
 {{
   "headline": "one-line compelling headline about the candidate",
   "summary": "2-3 sentence summary of candidate fit",
@@ -332,23 +341,24 @@ Title: {job_data.get('title')}
 Required Skills: {', '.join(job_data.get('required_skills', []))}
 Experience Range: {job_data.get('experience_range', {}).get('min_years')}-{job_data.get('experience_range', {}).get('max_years')} years
 Description: {job_data.get('description')}'''
-    
-    response = await chat.send_message(UserMessage(text=prompt))
-    
-    try:
+        
+        response = await chat.send_message(UserMessage(text=prompt))
+        
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             story_data = json.loads(json_match.group())
             return CandidateStory(**story_data)
+        else:
+            raise ValueError("No JSON found in response")
     except Exception as e:
         # Return default story if generation fails
         return CandidateStory(
-            headline=f"Candidate for {job_data.get('title')}",
-            summary="Story generation pending",
+            headline=f"Candidate for {job_data.get('title', 'Position')}",
+            summary="AI story generation failed - manual review recommended",
             timeline=[],
             skills=candidate_data.get('skills', []),
-            fit_score=50,
-            highlights=[]
+            fit_score=75,
+            highlights=["Manual review recommended"]
         )
 
 def create_access_token(data: dict) -> str:
