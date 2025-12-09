@@ -171,7 +171,7 @@ class RBACTestSuite:
                 print(f"  ✓ Assigned Interviewer role")
                 
                 # Login as interviewer
-                token = self.login("interviewer@testcorpa.com", "test123", "interviewer")
+                token = self.login(test_email, "test123", "interviewer")
                 if token:
                     print(f"  ✓ Interviewer logged in")
                 else:
