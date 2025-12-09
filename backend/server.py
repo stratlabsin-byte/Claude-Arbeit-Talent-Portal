@@ -367,13 +367,13 @@ Rules:
         )
 
 async def generate_candidate_story(candidate_data: dict, job_data: dict) -> CandidateStory:
-    """Generate AI candidate story"""
+    """Generate AI candidate story using RecruitAssist AI"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
         # Return fallback story if no LLM key
         return CandidateStory(
             headline=f"Candidate for {job_data.get('title', 'Position')}",
-            summary="AI story generation unavailable",
+            summary="AI story generation unavailable - LLM key not configured",
             timeline=[],
             skills=candidate_data.get('skills', []),
             fit_score=75,
@@ -381,36 +381,61 @@ async def generate_candidate_story(candidate_data: dict, job_data: dict) -> Cand
         )
     
     try:
+        # RecruitAssist AI System Prompt for Story Generation
+        system_prompt = """You are RecruitAssist AI, the resume intelligence engine for the Arbeit Talent Portal.
+
+Your job is to generate a polished candidate story suitable for presentation to hiring managers.
+
+Generate a structured candidate profile formatted for client-facing presentation with these components:
+
+1) Hero Headline - One sentence (max 18 words), strong recruiter value proposition
+2) Professional Summary - 3-5 sentences in third-person, confident tone
+3) Career Timeline - Format each entry as "Role @ Company (Dates)" with 2-4 achievement bullets
+4) Core Skills - 6-12 relevant skills
+5) Top Achievements - 3-5 high-impact bullets (only quantify if metrics provided)
+
+Compute Fit Score:
+Fit Score = (Skills Match * 0.45) + (Experience Match * 0.35) + (Role Alignment * 0.20)
+Return integer 0-100. If no job description, return null.
+
+Return ONLY valid JSON with this structure:
+
+{
+  "headline": "",
+  "summary": "",
+  "timeline": [
+    {
+      "year": "",
+      "title": "",
+      "company": "",
+      "achievement": ""
+    }
+  ],
+  "skills": [],
+  "highlights": [],
+  "fit_score": 0
+}
+
+Never invent facts. If data is missing, work with what's available. Return only JSON, no explanations."""
+
         chat = LlmChat(
             api_key=llm_key,
             session_id=f"story_gen_{uuid.uuid4().hex[:8]}",
-            system_message="You are a talent storytelling assistant. Create compelling candidate narratives."
+            system_message=system_prompt
         ).with_model("openai", "gpt-4o-mini")
         
-        prompt = f'''Create a compelling candidate story for this job match. Return ONLY valid JSON with this structure:
-{{
-  "headline": "one-line compelling headline about the candidate",
-  "summary": "2-3 sentence summary of candidate fit",
-  "timeline": [
-    {{"year": "...", "title": "...", "company": "...", "achievement": "..."}},
-    ...
-  ],
-  "skills": ["key skill 1", "key skill 2", ...],
-  "fit_score": 85,
-  "highlights": ["highlight 1 with impact", "highlight 2 with impact", ...]
-}}
+        prompt = f'''Generate a candidate story for this job match.
 
-CANDIDATE:
-Name: {candidate_data.get('name')}
-Current Role: {candidate_data.get('current_role')}
-Skills: {', '.join(candidate_data.get('skills', []))}
-Experience: {json.dumps(candidate_data.get('experience', []))}
+CANDIDATE DATA:
+{json.dumps(candidate_data, indent=2)}
 
-JOB:
-Title: {job_data.get('title')}
+JOB DESCRIPTION:
+Title: {job_data.get('title', 'Position')}
+Description: {job_data.get('description', '')}
 Required Skills: {', '.join(job_data.get('required_skills', []))}
-Experience Range: {job_data.get('experience_range', {}).get('min_years')}-{job_data.get('experience_range', {}).get('max_years')} years
-Description: {job_data.get('description')}'''
+Experience: {job_data.get('experience_range', {}).get('min_years', 0)}-{job_data.get('experience_range', {}).get('max_years', 10)} years
+
+Generate the story. Return ONLY valid JSON.'''
         
         response = await chat.send_message(UserMessage(text=prompt))
         
@@ -421,6 +446,7 @@ Description: {job_data.get('description')}'''
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
+        print(f"AI story generation error: {e}")
         # Return default story if generation fails
         return CandidateStory(
             headline=f"Candidate for {job_data.get('title', 'Position')}",
