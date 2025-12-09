@@ -251,15 +251,20 @@ async def parse_cv_with_ai(cv_text: str) -> ParsedResume:
     """Parse CV using AI"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
-        raise HTTPException(status_code=500, detail="LLM key not configured")
+        # Return fallback data if no LLM key
+        return ParsedResume(
+            name="CV Upload",
+            summary="AI parsing unavailable - please edit manually"
+        )
     
-    chat = LlmChat(
-        api_key=llm_key,
-        session_id=f"cv_parse_{uuid.uuid4().hex[:8]}",
-        system_message="You are a CV parsing assistant. Extract structured data from resumes."
-    ).with_model("openai", "gpt-4o-mini")
-    
-    prompt = f'''Parse the following CV and extract structured information. Return ONLY valid JSON with this structure:
+    try:
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"cv_parse_{uuid.uuid4().hex[:8]}",
+            system_message="You are a CV parsing assistant. Extract structured data from resumes."
+        ).with_model("openai", "gpt-4o-mini")
+        
+        prompt = f'''Parse the following CV and extract structured information. Return ONLY valid JSON with this structure:
 {{
   "name": "full name",
   "current_role": "current or most recent job title",
@@ -274,10 +279,9 @@ async def parse_cv_with_ai(cv_text: str) -> ParsedResume:
 
 CV TEXT:
 {cv_text}'''
-    
-    response = await chat.send_message(UserMessage(text=prompt))
-    
-    try:
+        
+        response = await chat.send_message(UserMessage(text=prompt))
+        
         # Extract JSON from response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
@@ -288,8 +292,8 @@ CV TEXT:
     except Exception as e:
         # Return minimal data if parsing fails
         return ParsedResume(
-            name="Unknown",
-            summary="CV parsing incomplete - please edit manually"
+            name="CV Upload",
+            summary="AI parsing failed - please edit manually"
         )
 
 async def generate_candidate_story(candidate_data: dict, job_data: dict) -> CandidateStory:
