@@ -238,17 +238,36 @@ class JobCVRegressionTester:
     def test_multi_tenant_isolation_jobs(self):
         """Test Client A cannot view or update Client B's jobs"""
         try:
-            # Try to access a job that doesn't belong to the client
-            # Using the test job ID from review request
-            test_job_id = "job_4a1de442"
+            # First create a job for a different client using recruiter token
+            headers_recruiter = {"Authorization": f"Bearer {self.tokens['recruiter']}"}
+            job_data = {
+                "title": "Multi-Tenant Test Job",
+                "location": "Seattle, WA",
+                "employment_type": "Full-time",
+                "experience_range": {"min_years": 3, "max_years": 7},
+                "work_model": "Remote",
+                "required_skills": ["Java", "Spring Boot"],
+                "description": "Test job for multi-tenant isolation testing",
+                "client_id": "client_48d287d9"  # Different client
+            }
             
-            headers = {"Authorization": f"Bearer {self.tokens['client_user']}"}
-            response = requests.get(f"{API_BASE}/jobs/{test_job_id}", headers=headers)
+            create_response = requests.post(f"{API_BASE}/jobs", headers=headers_recruiter, json=job_data)
             
-            # Should get 403 or 404 (depending on implementation)
-            success = response.status_code in [403, 404]
-            self.log_result("Multi-tenant Isolation - Jobs", success,
-                          f"Expected 403/404, got {response.status_code}")
+            if create_response.status_code == 200:
+                other_job = create_response.json()
+                other_job_id = other_job['job_id']
+                
+                # Now try to access this job with client@acme.com (client_001)
+                headers = {"Authorization": f"Bearer {self.tokens['client_user']}"}
+                response = requests.get(f"{API_BASE}/jobs/{other_job_id}", headers=headers)
+                
+                # Should get 403 or 404 (depending on implementation)
+                success = response.status_code in [403, 404]
+                self.log_result("Multi-tenant Isolation - Jobs", success,
+                              f"Expected 403/404, got {response.status_code}")
+            else:
+                self.log_result("Multi-tenant Isolation - Jobs", False,
+                              f"Failed to create test job: {create_response.status_code}")
                           
         except Exception as e:
             self.log_result("Multi-tenant Isolation - Jobs", False, str(e))
