@@ -406,15 +406,33 @@ Return ONLY this JSON structure (no markdown, no explanations):
 
 Extract real data from the resume. Do not invent achievements. If metrics are provided, include them."""
 
+        # Extract only essential data to avoid token limit
+        essential_candidate_data = {
+            "name": candidate_data.get('name', ''),
+            "current_role": candidate_data.get('current_role', ''),
+            "skills": candidate_data.get('skills', [])[:20],  # Limit to 20 skills
+            "experience": [
+                {
+                    "role": exp.get('role', ''),
+                    "company": exp.get('company', ''),
+                    "duration": exp.get('duration', ''),
+                    "achievements": exp.get('achievements', [])[:3]  # Limit achievements
+                }
+                for exp in candidate_data.get('experience', [])[:5]  # Limit to 5 positions
+            ],
+            "education": candidate_data.get('education', [])[:3],
+            "summary": candidate_data.get('summary', '')[:500]  # Limit summary length
+        }
+        
         prompt = f'''Generate a candidate story for this job match.
 
 CANDIDATE DATA:
-{json.dumps(candidate_data, indent=2)}
+{json.dumps(essential_candidate_data, indent=2)}
 
 JOB DESCRIPTION:
 Title: {job_data.get('title', 'Position')}
-Description: {job_data.get('description', '')}
-Required Skills: {', '.join(job_data.get('required_skills', []))}
+Description: {job_data.get('description', '')[:1000]}
+Required Skills: {', '.join(job_data.get('required_skills', [])[:15])}
 Experience: {job_data.get('experience_range', {}).get('min_years', 0)}-{job_data.get('experience_range', {}).get('max_years', 10)} years
 
 Generate the story. Return ONLY valid JSON.'''
