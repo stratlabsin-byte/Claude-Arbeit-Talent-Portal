@@ -1836,8 +1836,21 @@ async def get_candidate_cv(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
-        # Client users always get redacted version
-        redacted = True
+        # Check permission to view CV
+        if redacted:
+            has_permission = await check_permission(current_user, "can_view_redacted_cv", current_user.get("client_id"))
+        else:
+            has_permission = await check_permission(current_user, "can_view_full_cv", current_user.get("client_id"))
+        
+        if not has_permission:
+            permission_type = "can_view_redacted_cv" if redacted else "can_view_full_cv"
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: {permission_type} required"
+            )
+        # Client users always get redacted version unless they have full CV permission
+        if not await check_permission(current_user, "can_view_full_cv", current_user.get("client_id")):
+            redacted = True
     
     cv_text = candidate.get("cv_text_redacted") if redacted else candidate.get("cv_text_original")
     
