@@ -18,6 +18,11 @@ import { CandidateStoryView } from './pages/CandidateStoryView';
 import { Unauthorized } from './pages/Unauthorized';
 import { Toaster } from './components/ui/sonner';
 import { useAuth } from './contexts/AuthContext';
+import { GovernanceLayout } from './pages/governance/GovernanceLayout';
+import { RolesPermissions } from './pages/governance/RolesPermissions';
+import { RoleAssignments } from './pages/governance/RoleAssignments';
+import { AccessMatrix } from './pages/governance/AccessMatrix';
+import { AuditLogs } from './pages/governance/AuditLogs';
 
 const DashboardRouter = () => {
   const { user } = useAuth();
