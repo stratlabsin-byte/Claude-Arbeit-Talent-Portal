@@ -1525,6 +1525,13 @@ async def close_job(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
+        # Check permission to edit jobs (closing is considered editing)
+        has_permission = await check_permission(current_user, "can_edit_jobs", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_edit_jobs required"
+            )
     
     await db.jobs.update_one(
         {"job_id": job_id},
