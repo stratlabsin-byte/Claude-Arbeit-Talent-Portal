@@ -337,21 +337,28 @@ export const CandidateDetail = () => {
           )}
         </Card>
 
-        {/* Comments Section (Placeholder for Phase 5) */}
-        <Card className="mb-6 shadow-xl border-0 overflow-hidden">
-          <CardHeader className="bg-gradient-to-r from-teal-600 to-teal-500 text-white">
-            <div className="flex items-center gap-3">
-              <CardTitle className="text-xl">Comments & Activity</CardTitle>
-              <Badge variant="outline" className="border-white text-white">
-                Coming in Phase 5
-              </Badge>
+        {/* Review & Activity Section (Phase 5) */}
+        <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl">
+          <CardHeader
+            className="bg-gradient-to-r from-teal-600 to-blue-600 text-white cursor-pointer"
+            onClick={() => toggleSection('reviews')}
+          >
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <MessageCircle className="h-6 w-6" />
+                <CardTitle className="text-xl">Review & Activity</CardTitle>
+              </div>
+              {expandedSections.reviews ? <ChevronUp /> : <ChevronDown />}
             </div>
           </CardHeader>
-          <CardContent className="p-6">
-            <p className="text-gray-500 text-center py-8">
-              Comments and activity feed will be available in the next phase
-            </p>
-          </CardContent>
+          {expandedSections.reviews && (
+            <CardContent className="p-6">
+              <ReviewPanel 
+                candidateId={candidate.candidate_id} 
+                currentStatus={candidate.status}
+              />
+            </CardContent>
+          )}
         </Card>
 
         {/* Metadata */}
