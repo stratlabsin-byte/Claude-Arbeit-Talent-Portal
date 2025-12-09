@@ -1253,6 +1253,16 @@ async def create_job(
     if current_user["role"] == "client_user":
         has_permission = await check_permission(current_user, "can_create_jobs", current_user.get("client_id"))
         if not has_permission:
+            # Log access denied
+            await log_audit_event(
+                user_id=current_user.get("user_id", current_user["email"]),
+                user_email=current_user["email"],
+                user_role=current_user["role"],
+                action_type="ACCESS_DENIED",
+                entity_type="job",
+                client_id=current_user.get("client_id"),
+                metadata={"required_permission": "can_create_jobs", "endpoint": "POST /jobs"}
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Permission denied: can_create_jobs required"
