@@ -12,6 +12,8 @@ import { ClientDetail } from './pages/ClientDetail';
 import { JobsList } from './pages/JobsList';
 import { JobDetail } from './pages/JobDetail';
 import { JobForm } from './pages/JobForm';
+import { CandidatesList } from './pages/CandidatesList';
+import { CandidateDetail } from './pages/CandidateDetail';
 import { Unauthorized } from './pages/Unauthorized';
 import { Toaster } from './components/ui/sonner';
 import { useAuth } from './contexts/AuthContext';
