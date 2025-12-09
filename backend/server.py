@@ -1550,8 +1550,15 @@ async def upload_candidate_cv(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload CV and create candidate with AI parsing"""
-    # Only admin/recruiter can upload candidates
-    if current_user["role"] not in ["admin", "recruiter"]:
+    # Check permission to upload CV
+    if current_user["role"] == "client_user":
+        has_permission = await check_permission(current_user, "can_upload_cv", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_upload_cv required"
+            )
+    elif current_user["role"] not in ["admin", "recruiter"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only admin/recruiter can upload candidates"
