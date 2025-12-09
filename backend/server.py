@@ -448,15 +448,36 @@ Generate the story. Return ONLY valid JSON.'''
             print(f"[DEBUG] Parsed story data: {story_data}")
             
             # Only apply defaults if values are truly missing (not just zero)
-            if story_data.get('fit_score') is None:
-                # Calculate basic fit score if AI didn't provide one
-                candidate_skills = set([s.lower() for s in candidate_data.get('skills', [])])
-                job_skills = set([s.lower() for s in job_data.get('required_skills', [])])
-                if candidate_skills and job_skills:
-                    skill_match = len(candidate_skills & job_skills) / len(job_skills) * 100
-                    story_data['fit_score'] = int(min(skill_match * 0.45 + 50, 100))  # Basic calculation
+            if story_data.get('fit_score') is None or story_data.get('fit_score') == 0:
+                # Calculate fit score if AI didn't provide one
+                print("[DEBUG] Calculating fallback fit score...")
+                
+                candidate_skills = set([s.lower().strip() for s in candidate_data.get('skills', [])])
+                job_skills = set([s.lower().strip() for s in job_data.get('required_skills', [])])
+                
+                # Skills Match (45% weight)
+                if job_skills:
+                    skills_match_score = (len(candidate_skills & job_skills) / len(job_skills)) * 45
                 else:
-                    story_data['fit_score'] = 50
+                    skills_match_score = 20  # Base score if no job skills specified
+                
+                # Experience Match (35% weight)
+                candidate_years = len(candidate_data.get('experience', [])) * 2  # Rough estimate
+                required_years = job_data.get('experience_range', {}).get('min_years', 2)
+                if candidate_years >= required_years:
+                    exp_match_score = 35
+                else:
+                    exp_match_score = (candidate_years / required_years) * 35
+                
+                # Role Alignment (20% weight)
+                candidate_role = candidate_data.get('current_role', '').lower()
+                job_title = job_data.get('title', '').lower()
+                role_match_score = 15 if any(word in candidate_role for word in job_title.split()) else 10
+                
+                total_score = int(skills_match_score + exp_match_score + role_match_score)
+                story_data['fit_score'] = min(max(total_score, 30), 100)  # Between 30-100
+                
+                print(f"[DEBUG] Calculated fit score: {story_data['fit_score']}% (Skills: {skills_match_score:.1f}, Exp: {exp_match_score:.1f}, Role: {role_match_score})")
             
             if not story_data.get('headline'):
                 story_data['headline'] = f"Candidate for {job_data.get('title', 'Position')}"
