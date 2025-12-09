@@ -202,12 +202,17 @@ class TestMultiTenantFoundation:
         })
         
         # Create users for each client
-        for client_id in ["client_A", "client_B"]:
+        test_users = [
+            {"email": "userA@test.com", "client_id": "client_A"},
+            {"email": "userB@test.com", "client_id": "client_B"}
+        ]
+        
+        for user_info in test_users:
             user_doc = {
-                "email": f"user@{client_id}.com",
-                "name": f"User {client_id}",
+                "email": user_info["email"],
+                "name": f"User {user_info['client_id']}",
                 "role": "client_user",
-                "client_id": client_id,
+                "client_id": user_info["client_id"],
                 "password_hash": hash_password("pass123"),
                 "created_at": "2025-01-01T00:00:00"
             }
@@ -215,12 +220,12 @@ class TestMultiTenantFoundation:
             
             # Login and verify client_id
             response = await client.post("/api/auth/login", json={
-                "email": f"user@{client_id}.com",
+                "email": user_info["email"],
                 "password": "pass123"
             })
             
             assert response.status_code == 200
-            assert response.json()["user"]["client_id"] == client_id
+            assert response.json()["user"]["client_id"] == user_info["client_id"]
     
     # TODO: Phase 3+ - Add tests for actual data isolation in queries
     # When jobs and candidates are implemented, test that:
