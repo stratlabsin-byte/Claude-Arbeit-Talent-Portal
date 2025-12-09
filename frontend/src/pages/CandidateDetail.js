@@ -342,6 +342,7 @@ export const CandidateDetail = () => {
               <CandidateCVViewer
                 candidateId={candidate.candidate_id}
                 canViewFull={canEdit}
+                cvFileUrl={candidate.cv_file_url}
               />
             </CardContent>
           )}
