@@ -143,7 +143,7 @@ class CVVersioningTestSuite:
         if resp.status_code == 200:
             result = resp.json()
             passed = (
-                result['version_number'] == 1 and  # First replacement, so v2 overall
+                result['version_number'] == 2 and  # First replacement creates v2 (v1 was initial upload)
                 result['is_active'] == True and
                 result['uploaded_by_email'] == 'recruiter@arbeit.com'
             )
