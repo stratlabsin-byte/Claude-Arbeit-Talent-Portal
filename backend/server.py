@@ -1568,7 +1568,7 @@ async def regenerate_candidate_story_endpoint(
         {"candidate_id": candidate_id},
         {
             "$set": {
-                "ai_story": new_story,
+                "ai_story": new_story.model_dump(),
                 "story_last_generated": datetime.now(timezone.utc).isoformat()
             }
         }
