@@ -2099,7 +2099,6 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.pdfgen import canvas
 from io import BytesIO
-from datetime import datetime, timezone
 
 @api_router.post("/candidates/{candidate_id}/story/regenerate")
 async def regenerate_candidate_story_endpoint(
