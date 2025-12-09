@@ -118,6 +118,14 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/candidates/:candidateId/story"
+            element={
+              <ProtectedRoute>
+                <CandidateStoryView />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
