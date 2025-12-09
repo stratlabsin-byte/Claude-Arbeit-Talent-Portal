@@ -669,6 +669,231 @@ async def require_role(required_roles: list[str]):
         return current_user
     return role_checker
 
+
+# ============ GOVERNANCE HELPERS ============
+
+async def log_audit_event(
+    user_id: str,
+    user_email: str,
+    user_role: str,
+    action_type: str,
+    entity_type: str,
+    entity_id: Optional[str] = None,
+    client_id: Optional[str] = None,
+    previous_value: Optional[dict] = None,
+    new_value: Optional[dict] = None,
+    metadata: Optional[dict] = None,
+    ip_address: Optional[str] = None
+):
+    """Log an audit event to the audit_logs collection"""
+    log_entry = {
+        "log_id": f"log_{uuid.uuid4().hex[:12]}",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "user_id": user_id,
+        "user_email": user_email,
+        "user_role": user_role,
+        "client_id": client_id,
+        "action_type": action_type,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "previous_value": previous_value,
+        "new_value": new_value,
+        "metadata": metadata or {},
+        "ip_address": ip_address
+    }
+    
+    await db.audit_logs.insert_one(log_entry)
+    print(f"[AUDIT] {action_type} by {user_email} on {entity_type} {entity_id}")
+
+async def get_user_permissions(user: dict, client_id: Optional[str] = None) -> PermissionSet:
+    """Get aggregated permissions for a user in a specific client context"""
+    
+    # Arbeit Admin bypass - full permissions
+    if user["role"] in ["admin", "recruiter"]:
+        return PermissionSet(
+            can_view_jobs=True,
+            can_create_jobs=True,
+            can_edit_jobs=True,
+            can_delete_jobs=True,
+            can_view_candidates=True,
+            can_create_candidates=True,
+            can_edit_candidates=True,
+            can_delete_candidates=True,
+            can_update_candidate_status=True,
+            can_upload_cv=True,
+            can_replace_cv=True,
+            can_regenerate_story=True,
+            can_view_full_cv=True,
+            can_view_redacted_cv=True,
+            can_view_audit_log=True,
+            can_manage_roles=True,
+            can_manage_users=True,
+            can_export_reports=True
+        )
+    
+    # For client_user, get their assigned roles
+    if not client_id:
+        client_id = user.get("client_id")
+    
+    if not client_id:
+        # No client context, return minimal permissions
+        return PermissionSet()
+    
+    # Get user's role assignments for this client
+    role_assignments = await db.user_client_roles.find({
+        "user_id": user.get("user_id", user.get("email")),
+        "client_id": client_id
+    }).to_list(100)
+    
+    if not role_assignments:
+        # No roles assigned, return minimal read-only permissions
+        return PermissionSet(
+            can_view_jobs=True,
+            can_view_candidates=True,
+            can_view_redacted_cv=True
+        )
+    
+    # Aggregate permissions from all assigned roles
+    aggregated_perms = {}
+    for assignment in role_assignments:
+        role = await db.client_roles.find_one({"role_id": assignment["client_role_id"]}, {"_id": 0})
+        if role and "permissions" in role:
+            for key, value in role["permissions"].items():
+                # OR logic: if any role grants permission, user has it
+                if value is True:
+                    aggregated_perms[key] = True
+    
+    # Create PermissionSet with aggregated permissions
+    return PermissionSet(**aggregated_perms) if aggregated_perms else PermissionSet()
+
+async def check_permission(user: dict, permission: str, client_id: Optional[str] = None) -> bool:
+    """Check if user has a specific permission"""
+    perms = await get_user_permissions(user, client_id)
+    return getattr(perms, permission, False)
+
+def requires_permission(permission: str):
+    """Decorator to enforce permission check on endpoints"""
+    async def permission_checker(
+        client_id: Optional[str] = None,
+        current_user: dict = Depends(get_current_user)
+    ):
+        # Admin bypass
+        if current_user["role"] in ["admin", "recruiter"]:
+            return current_user
+        
+        # Check permission
+        has_permission = await check_permission(current_user, permission, client_id)
+        
+        if not has_permission:
+            # Log failed access attempt
+            await log_audit_event(
+                user_id=current_user.get("user_id", current_user["email"]),
+                user_email=current_user["email"],
+                user_role=current_user["role"],
+                action_type="ACCESS_DENIED",
+                entity_type="permission",
+                client_id=client_id,
+                metadata={"required_permission": permission}
+            )
+            
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: {permission} required"
+            )
+        
+        return current_user
+    
+    return permission_checker
+
+# Default role templates
+DEFAULT_ROLE_TEMPLATES = {
+    "Client Owner": {
+        "description": "Full access to manage jobs, candidates, and view reports",
+        "permissions": PermissionSet(
+            can_view_jobs=True,
+            can_create_jobs=True,
+            can_edit_jobs=True,
+            can_delete_jobs=False,  # Only admin can delete
+            can_view_candidates=True,
+            can_create_candidates=True,
+            can_edit_candidates=True,
+            can_delete_candidates=False,
+            can_update_candidate_status=True,
+            can_upload_cv=True,
+            can_replace_cv=True,
+            can_regenerate_story=True,
+            can_view_full_cv=True,
+            can_view_redacted_cv=True,
+            can_view_audit_log=True,
+            can_manage_roles=True,
+            can_manage_users=True,
+            can_export_reports=True
+        )
+    },
+    "Hiring Manager": {
+        "description": "Can manage jobs and candidates, upload CVs, and update status",
+        "permissions": PermissionSet(
+            can_view_jobs=True,
+            can_create_jobs=True,
+            can_edit_jobs=True,
+            can_delete_jobs=False,
+            can_view_candidates=True,
+            can_create_candidates=True,
+            can_edit_candidates=True,
+            can_delete_candidates=False,
+            can_update_candidate_status=True,
+            can_upload_cv=True,
+            can_replace_cv=True,
+            can_regenerate_story=False,
+            can_view_full_cv=False,
+            can_view_redacted_cv=True,
+            can_view_audit_log=False,
+            can_manage_roles=False,
+            can_manage_users=False,
+            can_export_reports=False
+        )
+    },
+    "Interviewer": {
+        "description": "Read-only access to view jobs and candidates",
+        "permissions": PermissionSet(
+            can_view_jobs=True,
+            can_create_jobs=False,
+            can_edit_jobs=False,
+            can_delete_jobs=False,
+            can_view_candidates=True,
+            can_create_candidates=False,
+            can_edit_candidates=False,
+            can_delete_candidates=False,
+            can_update_candidate_status=False,
+            can_upload_cv=False,
+            can_replace_cv=False,
+            can_regenerate_story=False,
+            can_view_full_cv=False,
+            can_view_redacted_cv=True,
+            can_view_audit_log=False,
+            can_manage_roles=False,
+            can_manage_users=False,
+            can_export_reports=False
+        )
+    }
+}
+
+async def create_default_roles_for_client(client_id: str):
+    """Create default role templates when a new client is created"""
+    for role_name, role_config in DEFAULT_ROLE_TEMPLATES.items():
+        role_doc = {
+            "role_id": f"role_{uuid.uuid4().hex[:12]}",
+            "client_id": client_id,
+            "name": role_name,
+            "description": role_config["description"],
+            "permissions": role_config["permissions"].model_dump(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.client_roles.insert_one(role_doc)
+        print(f"[RBAC] Created default role '{role_name}' for client {client_id}")
+
+
 # ============ AUTH ROUTES ============
 
 @api_router.post("/auth/register", response_model=UserResponse)
