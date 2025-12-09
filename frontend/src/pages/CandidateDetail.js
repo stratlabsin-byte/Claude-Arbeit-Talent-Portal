@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, EyeOff, MessageCircle } from 'lucide-react';
 import { CandidateStorySection } from '../components/candidates/CandidateStorySection';
 import { CandidateResumeSection } from '../components/candidates/CandidateResumeSection';
 import { CandidateCVViewer } from '../components/candidates/CandidateCVViewer';
