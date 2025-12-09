@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 # Get backend URL from environment
-BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://recruit-assist-14.preview.emergentagent.com')
+BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://hire-assist-12.preview.emergentagent.com')
 API_BASE = f"{BACKEND_URL}/api"
 
 class Phase6StoryViewTester:

@@ -349,7 +349,7 @@ Ready to implement:
 ### Test Backend Endpoints
 ```bash
 # Login as admin
-API_URL=https://recruit-assist-14.preview.emergentagent.com
+API_URL=https://hire-assist-12.preview.emergentagent.com
 TOKEN=$(curl -s -X POST "$API_URL/api/auth/login" \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@arbeit.com","password":"admin123"}' \
@@ -374,8 +374,8 @@ curl -X GET "$API_URL/api/clients" -H "Authorization: Bearer $CLIENT_TOKEN"
 
 ### Access UI
 ```
-Admin Dashboard: https://recruit-assist-14.preview.emergentagent.com/dashboard
-Clients Management: https://recruit-assist-14.preview.emergentagent.com/clients
+Admin Dashboard: https://hire-assist-12.preview.emergentagent.com/dashboard
+Clients Management: https://hire-assist-12.preview.emergentagent.com/clients
 ```
 
 ### Test Credentials

@@ -14,245 +14,150 @@ The user, who runs an HR services company called “Arbeit”, wants to build a 
   6.  **Redacted CV:** Clients can view the original CV, but all contact information (email, phone, LinkedIn) must be redacted.
 - **Non-functional:**
   - Strict multi-tenant data isolation.
-  - A modern, clean, and professional UI with a deep blue/navy and teal color scheme.
+  - A modern, clean, and professional UI.
 - **Tech Stack Choices:**
   - **Authentication:** Custom JWT-based email/password.
-  - **File Storage:** Abstracted cloud storage (e.g., S3).
-  - **CV Parsing & Story Generation:** AI-powered via LLM.
+  - **File Storage:** Local file storage for uploads.
+  - **CV Parsing & Story Generation:** AI-powered via a user-provided OpenAI key.
 
 **User's preferred language**: English
 
 **what currently exists?**
-A full-stack FastAPI and React application with a phased implementation.
-- **Phase 1 (Authentication):** Complete with JWT authentication, role-based access (admin, recruiter, client_user), and placeholder dashboards. Fully tested.
-- **Phase 2 (Client Management):** Complete with backend CRUD APIs and a frontend UI for admins/recruiters to manage client companies and their associated users. Fully tested.
-- **Phase 3 (Job Management):** Complete with backend CRUD APIs and a frontend UI for clients to post jobs and for recruiters/admins to manage all jobs. Fully tested.
-- **Phase 4a (Candidate Backend):** Backend implementation is complete. This includes candidate models, API endpoints for manual creation and CV upload, AI stubs for parsing and story generation, and CV redaction logic. The  library has been installed and configured for future AI calls.
+A full-stack FastAPI and React application where all major features from Phase 1 through Phase 6 have been implemented. This includes user authentication, client and job management, candidate management (with CV upload), an AI-powered story generation feature, a client review workflow, and a candidate storyboarding view with PDF export.
+
+The initial AI integration using  was replaced with the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit Python SDK due to API key authentication issues. The system now relies on a user-provided  stored in the  file. The agent has recently been working on fixing a series of bugs reported by the user after the main features were completed.
 
 **Last working item**:
-- **Last item agent was working:** The agent was fixing a failing automated test for the new Phase 4a (Candidate Management) backend features.
+- **Last item agent was working:** Fixing a bug where the CV viewer on the candidate detail page was showing a blank screen instead of rendering the uploaded PDF.
 - **Status:** IN PROGRESS
 - **Agent Testing Done:** N
-- **Which testing method agent to use?** backend testing agent to run ============================= test session starts ==============================
-platform linux -- Python 3.11.14, pytest-8.0.0, pluggy-1.6.0
-rootdir: /app
-configfile: pytest.ini
-plugins: anyio-4.11.0, cov-4.1.0, asyncio-0.23.5
-asyncio: mode=Mode.AUTO
-collected 32 items
-
-tests/test_candidate_management.py ....F...........................      [100%]
-
-=================================== FAILURES ===================================
-________________ TestRedactionLogic.test_redact_multiple_items _________________
-
-self = <tests.test_candidate_management.TestRedactionLogic object at 0xff0552762350>
-
-    def test_redact_multiple_items(self):
-        """Test redacting multiple types of information"""
-        text = "Contact John at john@example.com or 555-1234. LinkedIn: linkedin.com/in/john"
-        redacted = redact_text(text)
-        assert "john@example.com" not in redacted
-        assert "555-1234" not in redacted
->       assert "linkedin.com" not in redacted
-E       AssertionError: assert 'linkedin.com' not in 'Contact Joh....com/in/john'
-E         
-E         'linkedin.com' is contained here:
-E           LinkedIn: linkedin.com/in/john
-E         ?           ++++++++++++
-
-tests/test_candidate_management.py:224: AssertionError
-=============================== warnings summary ===============================
-../root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12
-  /root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
-    import multipart
-
-backend/server.py:1402
-  /app/backend/server.py:1402: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    @app.on_event("shutdown")
-
-../root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495
-  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    return self.router.on_event(event_type)
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-=========================== short test summary info ============================
-FAILED tests/test_candidate_management.py::TestRedactionLogic::test_redact_multiple_items
-================== 1 failed, 31 passed, 3 warnings in 30.43s =================== to confirm the fix.
+- **Which testing method agent to use?** manual testing by curl
 - **User Testing Done:** N
 
 **All Pending/In progress Issue list**:
--   **Issue 1: Failing test in candidate management suite (P0)**
-    -   **Description:** The test  in  was failing.
-    -   **Reason:** The phone number redaction regex in the  function within  was too strict and did not account for different phone number formats.
-    -   **Attempted fixes:** The agent has already edited  to update the regex, making it more flexible.
-    -   **Next debug checklist:**
-        1.  Restart the backend server to apply the changes: backend: stopped
-backend: started.
-        2.  Re-run the failing test suite: ============================= test session starts ==============================
-platform linux -- Python 3.11.14, pytest-8.0.0, pluggy-1.6.0
-rootdir: /app
-configfile: pytest.ini
-plugins: anyio-4.11.0, cov-4.1.0, asyncio-0.23.5
-asyncio: mode=Mode.AUTO
-collected 32 items
-
-tests/test_candidate_management.py ....F...........................      [100%]
-
-=================================== FAILURES ===================================
-________________ TestRedactionLogic.test_redact_multiple_items _________________
-
-self = <tests.test_candidate_management.TestRedactionLogic object at 0xf9d9125c4290>
-
-    def test_redact_multiple_items(self):
-        """Test redacting multiple types of information"""
-        text = "Contact John at john@example.com or 555-1234. LinkedIn: linkedin.com/in/john"
-        redacted = redact_text(text)
-        assert "john@example.com" not in redacted
-        assert "555-1234" not in redacted
->       assert "linkedin.com" not in redacted
-E       AssertionError: assert 'linkedin.com' not in 'Contact Joh....com/in/john'
-E         
-E         'linkedin.com' is contained here:
-E           LinkedIn: linkedin.com/in/john
-E         ?           ++++++++++++
-
-tests/test_candidate_management.py:224: AssertionError
-=============================== warnings summary ===============================
-../root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12
-  /root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
-    import multipart
-
-backend/server.py:1402
-  /app/backend/server.py:1402: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    @app.on_event("shutdown")
-
-../root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495
-  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    return self.router.on_event(event_type)
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-=========================== short test summary info ============================
-FAILED tests/test_candidate_management.py::TestRedactionLogic::test_redact_multiple_items
-================== 1 failed, 31 passed, 3 warnings in 37.61s ===================.
-        3.  If all tests pass, run the entire test suite (============================= test session starts ==============================
-platform linux -- Python 3.11.14, pytest-8.0.0, pluggy-1.6.0
-rootdir: /app
-configfile: pytest.ini
-testpaths: tests
-plugins: anyio-4.11.0, cov-4.1.0, asyncio-0.23.5
-asyncio: mode=Mode.AUTO
-collected 130 items
-
-tests/test_auth_endpoints.py ...............                             [ 11%]
-tests/test_auth_utils.py ...........                                     [ 20%]
-tests/test_candidate_management.py ....F...........................      [ 44%]
-tests/test_client_management.py .................................        [ 70%]
-tests/test_job_management.py ..............................              [ 93%]
-tests/test_role_based_access.py .........                                [100%]
-
-=================================== FAILURES ===================================
-________________ TestRedactionLogic.test_redact_multiple_items _________________
-
-self = <tests.test_candidate_management.TestRedactionLogic object at 0xfdbde28e8c90>
-
-    def test_redact_multiple_items(self):
-        """Test redacting multiple types of information"""
-        text = "Contact John at john@example.com or 555-1234. LinkedIn: linkedin.com/in/john"
-        redacted = redact_text(text)
-        assert "john@example.com" not in redacted
-        assert "555-1234" not in redacted
->       assert "linkedin.com" not in redacted
-E       AssertionError: assert 'linkedin.com' not in 'Contact Joh....com/in/john'
-E         
-E         'linkedin.com' is contained here:
-E           LinkedIn: linkedin.com/in/john
-E         ?           ++++++++++++
-
-tests/test_candidate_management.py:224: AssertionError
-=============================== warnings summary ===============================
-../root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12
-  /root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
-    import multipart
-
-backend/server.py:1402
-  /app/backend/server.py:1402: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    @app.on_event("shutdown")
-
-../root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495
-  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    return self.router.on_event(event_type)
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-=========================== short test summary info ============================
-FAILED tests/test_candidate_management.py::TestRedactionLogic::test_redact_multiple_items
-============= 1 failed, 129 passed, 3 warnings in 81.52s (0:01:21) =============) to ensure no regressions were introduced.
-    -   **Why fix this issue and what will be achieved with the fix?** To complete the automated testing for the Phase 4a backend functionality, ensuring the redaction logic is robust before building the frontend.
-    -   **Status:** IN PROGRESS
-    -   **Is recurring issue?** N
-    -   **Should Test frontend/backend/both after fix?** backend
+- **Issue 1: CV Viewer is blank (P0)**
+  - **Description:** The user reported that the CV viewer is blank. The agent's previous fix, which involved using an  with the , did not work.
+  - **Attempted fixes:** The agent correctly diagnosed that the backend is not serving the uploaded files from the  directory.
+  - **Next debug checklist:**
+    1.  Modify  to add a static file route. Mount the  directory to serve files from  under a URL path like .
+    2.  Ensure that the  stored in the database for each candidate points to the correct static path (e.g., ). The API prefix is needed for the ingress.
+    3.  Restart the backend service.
+    4.  Navigate to a candidate detail page and use the  to confirm the PDF is now rendering correctly within the iframe.
+  - **Why fix this issue and what will be achieved with the fix?** To allow recruiters and admins to view the original CVs of candidates, which is a core product requirement.
+  - **Status:** IN PROGRESS
+  - **Is recurring issue?** Y
+  - **Should Test frontend/backend/both after fix?** both
+- **Issue 2: AI Story Generation still fails intermittently (P1)**
+  - **Description:** The user has repeatedly reported that clicking Regenerate Story results in a fallback error message (AI story generation failed).
+  - **Attempted fixes:** The agent identified a max tokens error (400 Bad Request) from the OpenAI API, caused by sending an overly large JSON payload. A fix was implemented to send only essential candidate data to the LLM. This fix needs re-verification.
+  - **Next debug checklist:**
+    1.  After the CV viewer is fixed, test the Regenerate Story button again.
+    2.  Check the backend logs for any  errors or other API errors from OpenAI.
+  - **Status:** USER VERIFICATION PENDING
+  - **Is recurring issue?** Y
+  - **Should Test frontend/backend/both after fix?** backend
+- **Issue 3: Job Fit Score is static at 75% (P1)**
+  - **Description:** The user reported that the fit score is always the fallback value of 75% instead of being dynamically calculated.
+  - **Attempted fixes:** The agent implemented logic to derive the score from the AI response and to prevent the fallback from always overriding it. This needs re-verification.
+  - **Next debug checklist:**
+    1.  After the CV viewer is fixed, upload a few different resumes for the same job.
+    2.  Verify on the Candidate Story page that the fit score is dynamic and reflects the content of each resume.
+  - **Status:** USER VERIFICATION PENDING
+  - **Is recurring issue?** Y
+  - **Should Test frontend/backend/both after fix?** both
 
 **In progress Task List**:
--   **Task 1: Complete Automated Testing for Phase 4a (P0)**
-    -   **Description:** Finalize and confirm all automated tests for the candidate management backend.
-    -   **Where to resume:** After applying the regex fix, the agent needs to restart the backend and re-run the tests to validate the solution.
-    -   **What will be achieved with this?** A fully tested and verified backend for candidate management, closing out the Phase 4a work and unblocking the start of the frontend implementation.
-    -   **Status:** IN PROGRESS
-    -   **Should Test frontend/backend/both after fix?** backend
-    -   **Blocked on something:** None.
+None.
 
 **Upcoming and Future Tasks**
 - **Upcoming Tasks:**
-    - **Phase 4b: Candidate Management Frontend (P0):**
-        - Build the UI for listing candidates associated with a job.
-        - Implement the Add Candidate flow with options for CV upload and manual data entry.
-        - Create the candidate detail page to display:
-            - Parsed resume data (editable by recruiters).
-            - The AI-generated Candidate Story.
-            - A CV viewer that shows the full CV to recruiters/admins and a redacted version to clients.
-            - UI for status updates (Approve, Reject, etc.).
+    - **Phase 7: Comprehensive E2E Testing (P0):** Perform comprehensive end-to-end testing of the entire application across all user roles (Admin, Recruiter, Client) to ensure stability and catch any remaining regressions before final delivery.
 - **Future Tasks:**
-    - **Phase 5: Client Review Workflow (P1):** Implement the functionality for clients to perform actions on candidates (Approve for interview, Keep in pipeline, Reject) and add comments.
-    - **Phase 6: Final Polish & E2E Testing (P2):** Refine the UI/UX, add final touches, and perform comprehensive end-to-end testing across all user roles and flows.
+    - Final UI/UX polish based on user feedback.
 
 **Completed work in this session**
-- **Phase 1: Authentication Foundation** (Backend + Frontend Placeholders + Automated Tests) - DONE
-- **Phase 2: Client Management** (Backend + Frontend + Automated Tests) - DONE
-- **Phase 3: Job Management** (Backend + Frontend + Automated Tests) - DONE
-- **Phase 4a: Candidate Management Backend** (Implementation and AI integration setup) - DONE
+- **Phase 4b: Candidate Management Frontend** - Implemented UI for listing, adding, and viewing candidates.
+- **Phase 5: Client Review Workflow** - Implemented backend and frontend for commenting and status updates (Approve/Reject/Pipeline).
+- **Phase 6: Candidate Storyboarding** - Implemented a premium story view page with PDF export functionality.
+- **RecruitAssist AI Integration** - Switched from  to the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit SDK and integrated the user-provided AI system prompt.
+- **Bug Fixes** - Addressed several critical bugs, including AI token limits, Pydantic validation errors, and incorrect CV text extraction during upload.
 
 **Earlier issues found/mentioned but not fixed**
-None. The agent has successfully addressed all issues encountered, including a complex  configuration problem during Phase 1 testing.
+All known issues are listed in the **All Pending/In progress Issue list**. The primary recurring problem has been the AI integration returning fallback data due to various errors (authentication, token limits, response parsing), which the agent has been progressively debugging.
 
 **Known issue recurrence from previous fork**
 None.
@@ -261,140 +166,209 @@ None.
 
 
 **Key Technical Concepts**
-- **Backend:** FastAPI, Pydantic
-- **Frontend:** React, Tailwind CSS, shadcn/ui components
+- **Backend:** FastAPI, Pydantic, usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit SDK
+- **Frontend:** React, Tailwind CSS, shadcn/ui
 - **Database:** MongoDB
-- **Authentication:** JWT-based with role-based access control (RBAC).
-- **Architecture:** Multi-tenant application with strict data isolation logic.
-- **Testing:** ============================= test session starts ==============================
-platform linux -- Python 3.11.14, pytest-8.0.0, pluggy-1.6.0
-rootdir: /app
-configfile: pytest.ini
-testpaths: tests
-plugins: anyio-4.11.0, cov-4.1.0, asyncio-0.23.5
-asyncio: mode=Mode.AUTO
-collected 130 items
-
-tests/test_auth_endpoints.py ...............                             [ 11%]
-tests/test_auth_utils.py ...........                                     [ 20%]
-tests/test_candidate_management.py ....F...........................      [ 44%]
-tests/test_client_management.py .................................        [ 70%]
-tests/test_job_management.py ..............................              [ 93%]
-tests/test_role_based_access.py .........                                [100%]
-
-=================================== FAILURES ===================================
-________________ TestRedactionLogic.test_redact_multiple_items _________________
-
-self = <tests.test_candidate_management.TestRedactionLogic object at 0xf90139f71b10>
-
-    def test_redact_multiple_items(self):
-        """Test redacting multiple types of information"""
-        text = "Contact John at john@example.com or 555-1234. LinkedIn: linkedin.com/in/john"
-        redacted = redact_text(text)
-        assert "john@example.com" not in redacted
-        assert "555-1234" not in redacted
->       assert "linkedin.com" not in redacted
-E       AssertionError: assert 'linkedin.com' not in 'Contact Joh....com/in/john'
-E         
-E         'linkedin.com' is contained here:
-E           LinkedIn: linkedin.com/in/john
-E         ?           ++++++++++++
-
-tests/test_candidate_management.py:224: AssertionError
-=============================== warnings summary ===============================
-../root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12
-  /root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
-    import multipart
-
-backend/server.py:1402
-  /app/backend/server.py:1402: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    @app.on_event("shutdown")
-
-../root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495
-  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4495: DeprecationWarning: 
-          on_event is deprecated, use lifespan event handlers instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
-          
-    return self.router.on_event(event_type)
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-=========================== short test summary info ============================
-FAILED tests/test_candidate_management.py::TestRedactionLogic::test_redact_multiple_items
-============= 1 failed, 129 passed, 3 warnings in 60.78s (0:01:00) ============= with  for backend unit and integration tests.
-- **AI Integration:**  library for future LLM calls (parsing, story generation).
+- **Authentication:** JWT with role-based access
+- **AI Integration:** Direct calls to OpenAI API using a user-provided key. The system is designed with graceful fallbacks if the API call fails.
+- **File Handling:** CVs are uploaded to a local  directory. PDF content is extracted using . PDF generation for export uses .
 
 **key DB schema**
 - **users:** {email, password_hash, role, client_id, name}
-- **clients:** {company_name, status, created_at}
-- **jobs:** {client_id, title, description, requirements, status, location, employment_type, etc.}
-- **candidates:** {job_id, client_id, name, parsed_resume, redacted_resume, ai_story_json, cv_file_url, status, etc.}
+- **clients:** {company_name, status}
+- **jobs:** {client_id, title, description, requirements, status}
+- **candidates:** {job_id, name, parsed_resume, redacted_resume, ai_story_json, cv_file_url, status, story_last_generated}
+- **candidate_reviews:** {candidate_id, user_id, action, comment, timestamp}
 
 **changes in tech stack**
-None. The stack has remained consistent (FastAPI, React, MongoDB).
+- **AI Integration:** Switched from  library to the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit Python SDK.
+- **File Parsing:** Added  to read text from uploaded PDF files.
 
 **All files of reference**
-- : The main FastAPI application file, containing all models and endpoints for auth, clients, jobs, and candidates. Recently edited to fix a regex.
-- : Contains the API endpoint logic for candidate management, included in .
-- : The main React router, defining all application routes.
-- : Pytest configuration file with shared fixtures (e.g., test client, database setup, user tokens).
-- : The new test suite for the candidate management backend. Currently being debugged.
-- : A utility script to populate the database with test users for all roles.
+- : The single most important file. Contains all backend logic, API endpoints, database models, and the AI integration code. It was heavily modified to add all features and bug fixes.
+- : The main page for viewing candidate information. It hosts the CV viewer and other components.
+- : The component responsible for rendering the CV. It was recently modified to use an iframe but is currently not working.
+- : Contains the  provided by the user.
 
 **Critical Info for New Agent**
-- The project is developed in distinct phases, and the user expects automated tests to be created after each phase of development.
-- The application enforces strict multi-tenancy. All data-access endpoints must filter by  for  roles.
-- An  library is installed and configured with  for upcoming AI features. The backend stubs for these AI calls are already in place but will need to be fully implemented.
-- The immediate next step is to validate the regex fix in  by re-running the tests in .
+- The most critical, user-facing bug is the **blank CV viewer**. The immediate priority is to implement a static file serving route in  to serve files from the  directory.
+- The AI integration now uses the usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit SDK directly with a key from . Many previous bugs were related to the AI returning fallback data. After fixing the CV viewer, you must re-verify that the AI story generation and fit score calculation are working dynamically and not using fallbacks.
+- The AI call was failing due to exceeding token limits. A fix was applied in  to send a smaller, curated payload to the LLM. Be mindful of this if you modify the data sent to the AI.
 
 **documents created in this job**
-- 
-- 
-- 
-- 
-- 
-- A test summary for Phase 3 was also created.
+None.
 
 **Last 10 User Messages and any pending user messages**
-1.  **User:** Proceed with Phase 4 (Candidate Management).
-2.  **Agent:** Acknowledges, will start with AI integration setup.
-3.  ... (Agent implements Phase 4a backend)
-4.  **Agent:** Notes backend is complete and asks about continuing to frontend.
-5.  **User:** Requests automated tests for the Phase 4a backend first.
-6.  **Agent:** Acknowledges and starts creating tests.
-7.  ... (Agent creates test file and runs it)
-8.  **Agent:** Reports 31/32 tests pass and identifies the failing phone regex.
-9.  **Agent:** Applies the regex fix.
-10. **Agent:** Is about to restart the backend and re-run tests. This is the last action taken.
+1.  **User:** Reports Story Regen, Fit Score, and Highlights are broken. (Resolved)
+2.  **Agent:** Claims to have fixed the issues.
+3.  **User:** Reports Story Regen, CV Viewer, and Fit Score are *still* broken.
+4.  **Agent:** Identifies token limit for AI failure, iframe for CV viewer, and improves fit score logic. Claims to have fixed the issues.
+5.  **User:** Confirms CV viewer is now blank and uploads a screenshot. This is the current active problem.
+- **Completion Status:** The last user request (fixing the blank CV viewer) is **IN PROGRESS**.
 
 **Project Health Check:**
-- **Working:** Authentication, Client Management, Job Management (all backend and frontend).
-- **Broken:** None.
-- **Mocked:** The AI parsing and story generation functions in  are currently stubs and will need to be connected to a real LLM service via the  library.
+- **Broken:** CV file rendering on the frontend.
+- **Mocked:** None.
 
 **3rd Party Integrations**
-- ****: For LLM calls (OpenAI, Gemini, etc.). Uses the Emergent LLM Key.
+- **OpenAI:** Uses a User-provided API Key () for resume parsing and story generation via the usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
+              [-o ORGANIZATION] [-t {openai,azure}]
+              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
+              [--azure-ad-token AZURE_AD_TOKEN] [-V]
+              {api,tools,migrate,grit} ...
+
+positional arguments:
+  {api,tools,migrate,grit}
+    api                 Direct API calls
+    tools               Client side tools for convenience
+
+options:
+  -h, --help            show this help message and exit
+  -v, --verbose         Set verbosity.
+  -b API_BASE, --api-base API_BASE
+                        What API base url to use.
+  -k API_KEY, --api-key API_KEY
+                        What API key to use.
+  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
+                        What proxy to use.
+  -o ORGANIZATION, --organization ORGANIZATION
+                        Which organization to run as (will use your default
+                        organization if not specified)
+  -t {openai,azure}, --api-type {openai,azure}
+                        The backend API to call, must be `openai` or `azure`
+  --api-version API_VERSION
+                        The Azure API version, e.g.
+                        'https://learn.microsoft.com/en-us/azure/ai-
+                        services/openai/reference#rest-api-versioning'
+  --azure-endpoint AZURE_ENDPOINT
+                        The Azure endpoint, e.g.
+                        'https://endpoint.openai.azure.com'
+  --azure-ad-token AZURE_AD_TOKEN
+                        A token from Azure Active Directory,
+                        https://www.microsoft.com/en-
+                        us/security/business/identity-access/microsoft-entra-
+                        id
+  -V, --version         show program's version number and exit SDK.
 
 **Testing status**
-- **Testing agent used after significant changes:** YES. Automated tests have been created and run after each of the first 3 phases.
-- **Troubleshoot agent used after agent stuck in loop:** N/A.
-- **Test files created:**
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-- **Known regressions:** None. All 98 tests from Phases 1-3 are passing.
+- **Testing agent used after significant changes:** YES, for Phases 4 and 5.
+- **Troubleshoot agent used after agent stuck in loop:** NO.
+- **Test files created:** Existing backend test files were expanded.
+- **Known regressions:** CV viewer functionality, AI story regeneration, and fit score calculation have regressed or were not fully fixed and are the current focus.
 
 **Credentials to test flow:**
-Test users for all three roles (admin, recruiter, client_user) are available and can be re-seeded by running ✓ Test client already exists
+Test users for all roles can be seeded by running ✓ Test client already exists
 ✓ User admin@arbeit.com already exists
 ✓ User recruiter@arbeit.com already exists
 ✓ User client@acme.com already exists
@@ -414,7 +388,7 @@ Recruiter:
 Client User:
   Email: client@acme.com
   Password: client123
-============================================================. Credentials are listed in the script's output.
+============================================================.
 
 **What agent forgot to execute**
-The agent did not forget anything. It was in the middle of a debug cycle: it applied a fix to  and its immediate next step should be to restart the backend service and re-run the tests to verify the fix.</analysis>
+The agent correctly identified the need for a static file server in the backend to fix the blank CV viewer but has not yet implemented the code. This is the immediate next step.</analysis>
