@@ -258,6 +258,239 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         client_id=current_user.get("client_id")
     )
 
+# ============ CLIENT MANAGEMENT (Phase 2) ============
+
+async def require_admin_or_recruiter(current_user: dict = Depends(get_current_user)):
+    """Dependency to require admin or recruiter role"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin or recruiter access required"
+        )
+    return current_user
+
+@api_router.get("/clients", response_model=list[ClientResponse])
+async def list_clients(
+    skip: int = 0,
+    limit: int = 100,
+    search: Optional[str] = None,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """List all clients with optional search and pagination"""
+    query = {}
+    if search:
+        query["company_name"] = {"$regex": search, "$options": "i"}
+    
+    clients = await db.clients.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
+    
+    # Get user count for each client
+    result = []
+    for client in clients:
+        user_count = await db.users.count_documents({"client_id": client["client_id"]})
+        result.append(ClientResponse(
+            client_id=client["client_id"],
+            company_name=client["company_name"],
+            status=client["status"],
+            created_at=client["created_at"],
+            user_count=user_count
+        ))
+    
+    return result
+
+@api_router.post("/clients", response_model=ClientResponse)
+async def create_client(
+    client_data: ClientCreate,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Create a new client company"""
+    # Generate unique client_id
+    import uuid
+    client_id = f"client_{uuid.uuid4().hex[:8]}"
+    
+    # Check if company name already exists
+    existing = await db.clients.find_one({"company_name": client_data.company_name})
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Company name already exists"
+        )
+    
+    client_doc = {
+        "client_id": client_id,
+        "company_name": client_data.company_name,
+        "status": client_data.status,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": current_user["email"]
+    }
+    
+    await db.clients.insert_one(client_doc)
+    
+    return ClientResponse(
+        client_id=client_id,
+        company_name=client_data.company_name,
+        status=client_data.status,
+        created_at=client_doc["created_at"],
+        user_count=0
+    )
+
+@api_router.get("/clients/{client_id}", response_model=ClientResponse)
+async def get_client(
+    client_id: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Get a specific client by ID"""
+    client = await db.clients.find_one({"client_id": client_id}, {"_id": 0})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    user_count = await db.users.count_documents({"client_id": client_id})
+    
+    return ClientResponse(
+        client_id=client["client_id"],
+        company_name=client["company_name"],
+        status=client["status"],
+        created_at=client["created_at"],
+        user_count=user_count
+    )
+
+@api_router.put("/clients/{client_id}", response_model=ClientResponse)
+async def update_client(
+    client_id: str,
+    client_data: ClientUpdate,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Update a client's information"""
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    update_data = client_data.model_dump(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No update data provided"
+        )
+    
+    # Check company name uniqueness if updating
+    if "company_name" in update_data:
+        existing = await db.clients.find_one({
+            "company_name": update_data["company_name"],
+            "client_id": {"$ne": client_id}
+        })
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Company name already exists"
+            )
+    
+    await db.clients.update_one(
+        {"client_id": client_id},
+        {"$set": update_data}
+    )
+    
+    updated_client = await db.clients.find_one({"client_id": client_id}, {"_id": 0})
+    user_count = await db.users.count_documents({"client_id": client_id})
+    
+    return ClientResponse(
+        client_id=updated_client["client_id"],
+        company_name=updated_client["company_name"],
+        status=updated_client["status"],
+        created_at=updated_client["created_at"],
+        user_count=user_count
+    )
+
+@api_router.patch("/clients/{client_id}/disable")
+async def disable_client(
+    client_id: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Disable a client (soft delete)"""
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    await db.clients.update_one(
+        {"client_id": client_id},
+        {"$set": {"status": "inactive"}}
+    )
+    
+    return {"message": "Client disabled successfully"}
+
+@api_router.get("/clients/{client_id}/users", response_model=list[UserResponse])
+async def list_client_users(
+    client_id: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """List all users for a specific client"""
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    users = await db.users.find(
+        {"client_id": client_id},
+        {"_id": 0, "password_hash": 0}
+    ).to_list(1000)
+    
+    return [UserResponse(**user) for user in users]
+
+@api_router.post("/clients/{client_id}/users", response_model=UserResponse)
+async def create_client_user(
+    client_id: str,
+    user_data: ClientUserCreate,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Create a new user for a specific client"""
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    # Check if user already exists
+    existing_user = await db.users.find_one({"email": user_data.email})
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered"
+        )
+    
+    # Hash password and create user
+    password_hash = hash_password(user_data.password)
+    
+    user_doc = {
+        "email": user_data.email,
+        "name": user_data.name,
+        "role": "client_user",  # Always client_user for this endpoint
+        "client_id": client_id,
+        "password_hash": password_hash,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": current_user["email"]
+    }
+    
+    await db.users.insert_one(user_doc)
+    
+    return UserResponse(
+        email=user_data.email,
+        name=user_data.name,
+        role="client_user",
+        client_id=client_id
+    )
+
 # ============ HEALTH CHECK ============
 
 @api_router.get("/")
