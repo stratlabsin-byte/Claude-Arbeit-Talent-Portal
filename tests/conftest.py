@@ -44,10 +44,10 @@ async def clean_db(test_db):
     collections = await test_db.list_collection_names()
     for collection in collections:
         await test_db[collection].drop()
-    yield test_db
+    return test_db
 
 @pytest.fixture
-async def test_client_data():
+def test_client_data():
     """Test client data"""
     return {
         "client_id": "test_client_001",
@@ -60,7 +60,7 @@ async def test_client_data():
 async def seed_test_client(clean_db, test_client_data):
     """Seed a test client"""
     await clean_db.clients.insert_one(test_client_data)
-    return test_client_data
+    return clean_db
 
 @pytest.fixture
 def sample_users():
