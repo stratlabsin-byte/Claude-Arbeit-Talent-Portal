@@ -1911,8 +1911,6 @@ async def health_check():
 app.include_router(api_router)
 
 # Mount static files directory for serving uploaded CVs
-UPLOAD_DIR = Path("/app/backend/uploads")
-UPLOAD_DIR.mkdir(exist_ok=True)
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 app.add_middleware(
