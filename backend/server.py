@@ -362,10 +362,17 @@ Rules:
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
+        print(f"[DEBUG] AI Response for parsing: {response[:500]}")
+        
         # Extract JSON from response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             parsed_data = json.loads(json_match.group())
+            print(f"[DEBUG] Parsed data: {parsed_data}")
+            # Handle null values
+            for key in ['name', 'current_role', 'email', 'phone', 'linkedin', 'summary']:
+                if parsed_data.get(key) is None:
+                    parsed_data[key] = "" if key != 'name' else "Candidate"
             return ParsedResume(**parsed_data)
         else:
             raise ValueError("No JSON found in response")
