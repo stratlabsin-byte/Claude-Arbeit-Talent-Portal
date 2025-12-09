@@ -1441,6 +1441,13 @@ async def update_job(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied"
             )
+        # Check permission to edit jobs
+        has_permission = await check_permission(current_user, "can_edit_jobs", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_edit_jobs required"
+            )
     
     update_data = job_data.model_dump(exclude_unset=True)
     if not update_data:
