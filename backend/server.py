@@ -354,10 +354,12 @@ Rules:
 - Return ONLY valid JSON, no additional text"""
 
         # Build prompt with existing data context
-        prompt = f"RESUME TEXT:\n{cv_text}\n\n"
+        prompt = f"RESUME TEXT:\n{cv_text[:2000]}\n\n"
         if existing_data:
             prompt += f"EXISTING STORED DATA:\n{json.dumps(existing_data, indent=2)}\n\n"
         prompt += "Parse or repair the resume data. Return ONLY valid JSON."
+        
+        print(f"[DEBUG] Sending prompt with resume length: {len(cv_text)} chars")
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
