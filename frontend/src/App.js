@@ -67,6 +67,38 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/jobs"
+            element={
+              <ProtectedRoute>
+                <JobsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/jobs/create"
+            element={
+              <ProtectedRoute>
+                <JobForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/jobs/:jobId"
+            element={
+              <ProtectedRoute>
+                <JobDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/jobs/:jobId/edit"
+            element={
+              <ProtectedRoute>
+                <JobForm />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
