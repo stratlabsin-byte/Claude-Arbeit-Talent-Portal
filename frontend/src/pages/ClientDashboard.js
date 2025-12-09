@@ -1,0 +1,93 @@
+import React from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { useNavigate } from 'react-router-dom';
+
+export const ClientDashboard = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50">
+      <nav className="bg-blue-900 text-white p-4 shadow-lg" data-testid="client-nav">
+        <div className="container mx-auto flex justify-between items-center">
+          <h1 className="text-2xl font-bold" data-testid="client-nav-title">Arbeit Talent Portal</h1>
+          <div className="flex items-center gap-4">
+            <span className="text-sm" data-testid="client-user-info">
+              {user?.name}
+            </span>
+            <Badge variant="outline" className="border-white text-white" data-testid="client-id-badge">
+              Client ID: {user?.client_id}
+            </Badge>
+            <Button
+              onClick={handleLogout}
+              variant="outline"
+              className="border-white text-white hover:bg-blue-800"
+              data-testid="logout-button"
+            >
+              Logout
+            </Button>
+          </div>
+        </div>
+      </nav>
+
+      <div className="container mx-auto p-8">
+        <Card className="shadow-xl" data-testid="client-dashboard-card">
+          <CardHeader className="bg-gradient-to-r from-blue-900 to-blue-800 text-white">
+            <CardTitle className="text-3xl" data-testid="client-dashboard-title">
+              Client Dashboard
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-8">
+            <div className="space-y-6">
+              <div className="border-l-4 border-teal-500 pl-4" data-testid="client-welcome">
+                <h2 className="text-2xl font-semibold text-blue-900 mb-2">
+                  Welcome, {user?.name}!
+                </h2>
+                <p className="text-gray-600 text-lg">
+                  This is your client dashboard placeholder. View your jobs and candidates.
+                </p>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4" data-testid="tenant-info">
+                <p className="text-sm text-blue-900">
+                  <span className="font-semibold">Tenant Isolation Active:</span> You can only see data for your client ID ({user?.client_id})
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
+                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="client-feature-jobs">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">My Job Requirements</h3>
+                    <p className="text-gray-600 text-sm">Coming in Phase 3</p>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="client-feature-candidates">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Review Candidates</h3>
+                    <p className="text-gray-600 text-sm">Coming in Phase 6</p>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="client-feature-history">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Hiring History</h3>
+                    <p className="text-gray-600 text-sm">Coming soon</p>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
