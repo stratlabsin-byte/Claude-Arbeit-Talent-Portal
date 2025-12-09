@@ -1095,11 +1095,13 @@ async def update_job(
             detail="No update data provided"
         )
     
-    # Convert nested models to dicts
+    # Convert nested models to dicts (if not already dicts)
     if "experience_range" in update_data:
-        update_data["experience_range"] = update_data["experience_range"].model_dump()
+        if hasattr(update_data["experience_range"], 'model_dump'):
+            update_data["experience_range"] = update_data["experience_range"].model_dump()
     if "salary_range" in update_data and update_data["salary_range"]:
-        update_data["salary_range"] = update_data["salary_range"].model_dump()
+        if hasattr(update_data["salary_range"], 'model_dump'):
+            update_data["salary_range"] = update_data["salary_range"].model_dump()
     
     await db.jobs.update_one(
         {"job_id": job_id},
