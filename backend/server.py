@@ -431,12 +431,6 @@ Return ONLY valid JSON with this structure:
 
 Never invent facts. If data is missing, work with what's available. Return only JSON, no explanations."""
 
-        chat = LlmChat(
-            api_key=llm_key,
-            session_id=f"story_gen_{uuid.uuid4().hex[:8]}",
-            system_message=system_prompt
-        ).with_model("openai", "gpt-4o-mini")
-        
         prompt = f'''Generate a candidate story for this job match.
 
 CANDIDATE DATA:
@@ -450,7 +444,8 @@ Experience: {job_data.get('experience_range', {}).get('min_years', 0)}-{job_data
 
 Generate the story. Return ONLY valid JSON.'''
         
-        response = await chat.send_message(UserMessage(text=prompt))
+        # Use OpenAI SDK directly
+        response = await call_openai_directly(system_prompt, prompt, llm_key)
         
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
