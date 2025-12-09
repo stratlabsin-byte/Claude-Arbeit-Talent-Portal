@@ -158,12 +158,12 @@ class ParsedResume(BaseModel):
     summary: Optional[str] = None
 
 class CandidateStory(BaseModel):
-    headline: str
-    summary: str
-    timeline: list[dict]
-    skills: list[str]
-    fit_score: int
-    highlights: list[str]
+    headline: str = "Candidate Profile"
+    summary: str = "Profile summary"
+    timeline: list[dict] = []
+    skills: list[str] = []
+    fit_score: int = 0
+    highlights: list[str] = []
 
 class CandidateCreate(BaseModel):
     job_id: str
