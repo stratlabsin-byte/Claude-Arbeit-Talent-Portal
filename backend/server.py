@@ -202,6 +202,27 @@ class CandidateResponse(BaseModel):
     created_at: str
     created_by: str
 
+# Phase 5: Review Workflow Models
+class ReviewAction(str):
+    APPROVE = "APPROVE"
+    PIPELINE = "PIPELINE"
+    REJECT = "REJECT"
+    COMMENT = "COMMENT"
+
+class ReviewCreate(BaseModel):
+    action: Literal["APPROVE", "PIPELINE", "REJECT", "COMMENT"]
+    comment: Optional[str] = None
+
+class ReviewResponse(BaseModel):
+    review_id: str
+    candidate_id: str
+    user_id: str
+    user_name: str
+    user_role: str
+    timestamp: str
+    action: str
+    comment: Optional[str] = None
+
 # ============ UTILITIES ============
 
 def hash_password(password: str) -> str:
