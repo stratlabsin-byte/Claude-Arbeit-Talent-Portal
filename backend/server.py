@@ -251,7 +251,7 @@ async def save_cv_file(file: UploadFile, candidate_id: str) -> str:
         content = await file.read()
         f.write(content)
     
-    return f"/uploads/cvs/{filename}"
+    return f"/api/uploads/{filename}"
 
 def redact_text(text: str) -> str:
     """Redact personal information from text"""
