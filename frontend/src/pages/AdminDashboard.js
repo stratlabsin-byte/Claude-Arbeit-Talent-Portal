@@ -53,24 +53,31 @@ export const AdminDashboard = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
-                <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="admin-feature-clients">
+                <Card 
+                  className="border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="admin-feature-clients"
+                  onClick={() => navigate('/clients')}
+                >
                   <CardContent className="p-6">
-                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Client Management</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 2</p>
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">Manage Clients</h3>
+                    <p className="text-gray-600 text-sm">Create and manage client companies</p>
+                    <Button className="mt-3 bg-blue-900 hover:bg-blue-800 w-full">
+                      Open
+                    </Button>
                   </CardContent>
                 </Card>
 
                 <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="admin-feature-users">
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">User Management</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 2</p>
+                    <p className="text-gray-600 text-sm">Managed within client details</p>
                   </CardContent>
                 </Card>
 
                 <Card className="border-2 border-blue-200 hover:shadow-lg transition-shadow" data-testid="admin-feature-overview">
                   <CardContent className="p-6">
-                    <h3 className="text-lg font-semibold text-blue-900 mb-2">System Overview</h3>
-                    <p className="text-gray-600 text-sm">Coming in Phase 2</p>
+                    <h3 className="text-lg font-semibent text-blue-900 mb-2">System Overview</h3>
+                    <p className="text-gray-600 text-sm">Coming soon</p>
                   </CardContent>
                 </Card>
               </div>
