@@ -80,8 +80,10 @@ class RBACTestSuite:
         headers = {"Authorization": f"Bearer {self.tokens['admin']}"}
         
         # Client A
+        import time
+        timestamp = int(time.time())
         resp_a = requests.post(f"{API_URL}/clients", headers=headers, json={
-            "company_name": "RBAC Test Corp A",
+            "company_name": f"RBAC Test Corp A {timestamp}",
             "status": "active"
         })
         
