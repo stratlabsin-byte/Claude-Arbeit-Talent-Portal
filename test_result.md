@@ -981,7 +981,8 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Phase 6 Story View & PDF Export - COMPLETE: All backend endpoints tested successfully with 100% pass rate"
+    - "Job CRUD & CV Viewer Regression Testing - COMPLETE: All 17 tests passed with 100% success rate"
+    - "Primary fixes verified: Job Update + CV Viewer Iframe functionality"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
