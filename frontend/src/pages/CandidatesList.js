@@ -63,6 +63,23 @@ export const CandidatesList = () => {
     toast.success('Candidate added successfully');
   };
 
+  const handleDeleteCandidate = async (candidateId, candidateName) => {
+    if (!window.confirm(`Are you sure you want to delete candidate "${candidateName}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API}/candidates/${candidateId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success('Candidate deleted successfully');
+      fetchJobAndCandidates();
+    } catch (error) {
+      console.error('Failed to delete candidate:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete candidate');
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'NEW': return 'bg-blue-500 hover:bg-blue-600';
