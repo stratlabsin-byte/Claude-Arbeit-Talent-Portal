@@ -1967,6 +1967,81 @@ async def get_candidate(
         created_by=candidate["created_by"]
     )
 
+
+@api_router.delete("/candidates/{candidate_id}")
+async def delete_candidate(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Delete a candidate (Admin only)"""
+    # Only admin can delete
+    if current_user["role"] not in ["admin"]:
+        await log_audit_event(
+            user_id=current_user.get("user_id", current_user["email"]),
+            user_email=current_user["email"],
+            user_role=current_user["role"],
+            action_type="ACCESS_DENIED",
+            entity_type="candidate",
+            entity_id=candidate_id,
+            metadata={"required_role": "admin", "attempted_action": "delete_candidate"}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Arbeit Admin can delete candidates"
+        )
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Get job for client_id
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    
+    # Delete CV versions
+    cv_versions = await db.candidate_cv_versions.find({"candidate_id": candidate_id}).to_list(1000)
+    await db.candidate_cv_versions.delete_many({"candidate_id": candidate_id})
+    
+    # Delete reviews
+    reviews = await db.candidate_reviews.find({"candidate_id": candidate_id}).to_list(1000)
+    await db.candidate_reviews.delete_many({"candidate_id": candidate_id})
+    
+    # Delete candidate
+    await db.candidates.delete_one({"candidate_id": candidate_id})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="CANDIDATE_DELETE",
+        entity_type="candidate",
+        entity_id=candidate_id,
+        client_id=job.get("client_id") if job else None,
+        metadata={
+            "candidate_name": candidate["name"],
+            "job_id": candidate["job_id"],
+            "cv_versions_deleted": len(cv_versions),
+            "reviews_deleted": len(reviews)
+        },
+        previous_value={
+            "name": candidate["name"],
+            "job_id": candidate["job_id"],
+            "status": candidate["status"]
+        }
+    )
+    
+    return {
+        "message": "Candidate and all associated data deleted successfully",
+        "candidate_id": candidate_id,
+        "cv_versions_deleted": len(cv_versions),
+        "reviews_deleted": len(reviews)
+    }
+
+
 @api_router.get("/candidates/{candidate_id}/cv")
 async def get_candidate_cv(
     candidate_id: str,
