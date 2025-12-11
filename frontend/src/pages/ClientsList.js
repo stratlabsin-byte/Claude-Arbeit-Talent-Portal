@@ -249,14 +249,27 @@ export const ClientsList = () => {
                           {new Date(client.created_at).toLocaleDateString()}
                         </td>
                         <td className="p-3 text-right">
-                          <Button
-                            onClick={() => navigate(`/clients/${client.client_id}`)}
-                            size="sm"
-                            className="bg-blue-900 hover:bg-blue-800"
-                            data-testid={`view-client-button-${client.client_id}`}
-                          >
-                            View Details
-                          </Button>
+                          <div className="flex gap-2 justify-end">
+                            <Button
+                              onClick={() => navigate(`/clients/${client.client_id}`)}
+                              size="sm"
+                              className="bg-blue-900 hover:bg-blue-800"
+                              data-testid={`view-client-button-${client.client_id}`}
+                            >
+                              View Details
+                            </Button>
+                            {user?.role === 'admin' && (
+                              <Button
+                                onClick={() => handleDeleteClient(client.client_id, client.company_name)}
+                                size="sm"
+                                variant="destructive"
+                                className="bg-red-600 hover:bg-red-700"
+                                data-testid={`delete-client-button-${client.client_id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
