@@ -65,6 +65,23 @@ export const ClientsList = () => {
     }
   };
 
+  const handleDeleteClient = async (clientId, companyName) => {
+    if (!window.confirm(`Are you sure you want to delete "${companyName}"? This will delete all associated jobs and candidates. This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API}/clients/${clientId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success('Client deleted successfully');
+      fetchClients();
+    } catch (error) {
+      console.error('Failed to delete client:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete client');
+    }
+  };
+
   const handleLogout = () => {
     logout();
     navigate('/login');
