@@ -49,7 +49,7 @@ export const ClientDashboard = () => {
                   Welcome, {user?.name}!
                 </h2>
                 <p className="text-gray-600 text-lg">
-                  Manage your job requirements and review qualified candidates submitted by Arbeit recruiters.
+                  Manage your job requirements and review qualified candidates submitted by Arbeit.
                 </p>
               </div>
 
