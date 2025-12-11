@@ -19,14 +19,22 @@ export const GovernanceLayout = () => {
       {/* Header */}
       <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-6 shadow-lg">
         <div className="container mx-auto max-w-7xl">
-          <div className="flex items-center gap-3 mb-4">
-            <Shield className="h-8 w-8 text-amber-400" />
-            <h1 
-              className="text-3xl font-bold"
-              style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.01em' }}
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <Shield className="h-8 w-8 text-amber-400" />
+              <h1 
+                className="text-3xl font-bold"
+                style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.01em' }}
+              >
+                Governance Console
+              </h1>
+            </div>
+            <Link
+              to="/dashboard"
+              className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
             >
-              Governance Console
-            </h1>
+              <span>← Back to Dashboard</span>
+            </Link>
           </div>
           <p className="text-gray-300" style={{ fontFamily: 'Helvetica, sans-serif' }}>
             Role-Based Access Control, Audit Logs & Compliance Management
