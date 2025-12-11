@@ -296,14 +296,29 @@ export const CandidatesList = () => {
                     </div>
                   )}
 
-                  {/* Status Badge */}
+                  {/* Status Badge and Actions */}
                   <div className="flex justify-between items-center pt-4 border-t border-gray-100">
                     <Badge className={`${getStatusColor(candidate.status)} text-white shadow-sm`}>
                       {candidate.status}
                     </Badge>
-                    <span className="text-xs text-gray-500">
-                      {new Date(candidate.created_at).toLocaleDateString()}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-gray-500">
+                        {new Date(candidate.created_at).toLocaleDateString()}
+                      </span>
+                      {user?.role === 'admin' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteCandidate(candidate.candidate_id, candidate.name);
+                          }}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
