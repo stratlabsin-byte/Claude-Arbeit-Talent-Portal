@@ -49,13 +49,7 @@ export const ClientDashboard = () => {
                   Welcome, {user?.name}!
                 </h2>
                 <p className="text-gray-600 text-lg">
-                  This is your client dashboard placeholder. View your jobs and candidates.
-                </p>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4" data-testid="tenant-info">
-                <p className="text-sm text-blue-900">
-                  <span className="font-semibold">Tenant Isolation Active:</span> You can only see data for your client ID ({user?.client_id})
+                  Manage your job requirements and review qualified candidates submitted by Arbeit recruiters.
                 </p>
               </div>
 
