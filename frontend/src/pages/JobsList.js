@@ -259,8 +259,22 @@ export const JobsList = () => {
                           </div>
                         </div>
                         
-                        <div className="text-right text-sm text-gray-500">
-                          <p>{new Date(job.created_at).toLocaleDateString()}</p>
+                        <div className="flex flex-col items-end gap-2">
+                          <p className="text-sm text-gray-500">{new Date(job.created_at).toLocaleDateString()}</p>
+                          {user?.role === 'admin' && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteJob(job.job_id, job.title);
+                              }}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              <Trash2 className="h-4 w-4 mr-1" />
+                              Delete
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </CardContent>
