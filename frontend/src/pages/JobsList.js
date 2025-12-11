@@ -58,6 +58,23 @@ export const JobsList = () => {
     fetchJobs(search, status);
   };
 
+  const handleDeleteJob = async (jobId, jobTitle) => {
+    if (!window.confirm(`Are you sure you want to delete the job "${jobTitle}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API}/jobs/${jobId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success('Job deleted successfully');
+      fetchJobs(search, statusFilter);
+    } catch (error) {
+      console.error('Failed to delete job:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete job');
+    }
+  };
+
   const handleLogout = () => {
     logout();
     navigate('/login');
