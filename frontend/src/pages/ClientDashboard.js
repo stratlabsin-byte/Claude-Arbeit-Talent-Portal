@@ -23,9 +23,6 @@ export const ClientDashboard = () => {
             <span className="text-sm" data-testid="client-user-info">
               {user?.name}
             </span>
-            <Badge variant="outline" className="border-white text-white" data-testid="client-id-badge">
-              Client ID: {user?.client_id}
-            </Badge>
             <Button
               onClick={handleLogout}
               variant="outline"
