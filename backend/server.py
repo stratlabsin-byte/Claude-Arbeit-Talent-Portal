@@ -1554,6 +1554,79 @@ async def update_job(
         company_name=client["company_name"] if client else None
     )
 
+
+@api_router.delete("/jobs/{job_id}")
+async def delete_job(
+    job_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Delete a job (Admin only)"""
+    # Only admin can delete
+    if current_user["role"] not in ["admin"]:
+        await log_audit_event(
+            user_id=current_user.get("user_id", current_user["email"]),
+            user_email=current_user["email"],
+            user_role=current_user["role"],
+            action_type="ACCESS_DENIED",
+            entity_type="job",
+            entity_id=job_id,
+            metadata={"required_role": "admin", "attempted_action": "delete_job"}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Arbeit Admin can delete jobs"
+        )
+    
+    # Get job
+    job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    # Delete all candidates for this job
+    candidates = await db.candidates.find({"job_id": job_id}, {"_id": 0}).to_list(1000)
+    candidate_count = len(candidates)
+    
+    for candidate in candidates:
+        # Delete CV versions
+        await db.candidate_cv_versions.delete_many({"candidate_id": candidate["candidate_id"]})
+        # Delete reviews
+        await db.candidate_reviews.delete_many({"candidate_id": candidate["candidate_id"]})
+        # Delete candidate
+        await db.candidates.delete_one({"candidate_id": candidate["candidate_id"]})
+    
+    # Delete the job
+    await db.jobs.delete_one({"job_id": job_id})
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="JOB_DELETE",
+        entity_type="job",
+        entity_id=job_id,
+        client_id=job.get("client_id"),
+        metadata={
+            "job_title": job["title"],
+            "candidates_deleted": candidate_count
+        },
+        previous_value={
+            "title": job["title"],
+            "client_id": job["client_id"],
+            "status": job["status"]
+        }
+    )
+    
+    return {
+        "message": "Job and all associated data deleted successfully",
+        "job_id": job_id,
+        "candidates_deleted": candidate_count
+    }
+
+
 @api_router.patch("/jobs/{job_id}/close")
 async def close_job(
     job_id: str,
