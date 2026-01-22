@@ -3679,6 +3679,664 @@ async def export_access_matrix_csv(
     )
 
 
+# ============ INTERVIEW ORCHESTRATION ENDPOINTS ============
+
+@api_router.post("/interviews", response_model=InterviewResponse)
+async def create_interview(
+    interview_data: InterviewCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a new interview with proposed time slots (Client/Recruiter action)"""
+    
+    # Verify job exists and get job details
+    job = await db.jobs.find_one({"job_id": interview_data.job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found"
+        )
+    
+    # Verify candidate exists
+    candidate = await db.candidates.find_one({"candidate_id": interview_data.candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Verify candidate belongs to this job
+    if candidate["job_id"] != interview_data.job_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Candidate does not belong to this job"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Get client info
+    client = await db.clients.find_one({"client_id": job["client_id"]}, {"_id": 0})
+    
+    # Generate interview_id
+    interview_id = f"int_{uuid.uuid4().hex[:12]}"
+    
+    # Process proposed slots
+    processed_slots = []
+    for i, slot in enumerate(interview_data.proposed_slots):
+        slot_id = f"slot_{uuid.uuid4().hex[:8]}"
+        processed_slots.append({
+            "slot_id": slot_id,
+            "start_time": slot.get("start_time"),
+            "end_time": slot.get("end_time"),
+            "duration_minutes": interview_data.interview_duration,
+            "is_available": True
+        })
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    interview_doc = {
+        "interview_id": interview_id,
+        "job_id": interview_data.job_id,
+        "candidate_id": interview_data.candidate_id,
+        "client_id": job["client_id"],
+        "interview_mode": interview_data.interview_mode,
+        "interview_duration": interview_data.interview_duration,
+        "time_zone": interview_data.time_zone,
+        "proposed_slots": processed_slots,
+        "selected_slot_id": None,
+        "scheduled_start_time": None,
+        "scheduled_end_time": None,
+        "interview_status": "Awaiting Candidate Confirmation",
+        "meeting_link": interview_data.meeting_link,
+        "additional_instructions": interview_data.additional_instructions,
+        "invite_sent": False,
+        "invite_sent_by": None,
+        "candidate_confirmation_timestamp": None,
+        "no_show_flag": False,
+        "no_show_count": 0,
+        "created_at": now,
+        "updated_at": now,
+        "created_by": current_user["email"]
+    }
+    
+    await db.interviews.insert_one(interview_doc)
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_CREATE",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=job["client_id"],
+        new_value={
+            "candidate_id": interview_data.candidate_id,
+            "job_id": interview_data.job_id,
+            "interview_mode": interview_data.interview_mode,
+            "slots_count": len(processed_slots)
+        }
+    )
+    
+    return InterviewResponse(
+        interview_id=interview_id,
+        job_id=interview_data.job_id,
+        candidate_id=interview_data.candidate_id,
+        client_id=job["client_id"],
+        candidate_name=candidate.get("name"),
+        job_title=job.get("title"),
+        company_name=client.get("company_name") if client else None,
+        interview_mode=interview_data.interview_mode,
+        interview_duration=interview_data.interview_duration,
+        scheduled_start_time=None,
+        scheduled_end_time=None,
+        time_zone=interview_data.time_zone,
+        interview_status="Awaiting Candidate Confirmation",
+        meeting_link=interview_data.meeting_link,
+        additional_instructions=interview_data.additional_instructions,
+        invite_sent=False,
+        invite_sent_by=None,
+        candidate_confirmation_timestamp=None,
+        no_show_flag=False,
+        no_show_count=0,
+        proposed_slots=processed_slots,
+        selected_slot_id=None,
+        created_at=now,
+        updated_at=now,
+        created_by=current_user["email"]
+    )
+
+
+@api_router.get("/interviews", response_model=List[InterviewListItem])
+async def list_interviews(
+    job_id: Optional[str] = None,
+    candidate_id: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
+    current_user: dict = Depends(get_current_user)
+):
+    """List interviews with optional filters"""
+    query = {}
+    
+    # Tenant filtering for client users
+    if current_user["role"] == "client_user":
+        query["client_id"] = current_user["client_id"]
+    
+    if job_id:
+        query["job_id"] = job_id
+    if candidate_id:
+        query["candidate_id"] = candidate_id
+    if status_filter:
+        query["interview_status"] = status_filter
+    
+    interviews = await db.interviews.find(query, {"_id": 0}).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
+    
+    result = []
+    for interview in interviews:
+        # Get candidate and job names
+        candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0, "name": 1})
+        job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0, "title": 1})
+        
+        result.append(InterviewListItem(
+            interview_id=interview["interview_id"],
+            job_id=interview["job_id"],
+            candidate_id=interview["candidate_id"],
+            candidate_name=candidate.get("name") if candidate else None,
+            job_title=job.get("title") if job else None,
+            interview_mode=interview["interview_mode"],
+            interview_status=interview["interview_status"],
+            scheduled_start_time=interview.get("scheduled_start_time"),
+            created_at=interview["created_at"]
+        ))
+    
+    return result
+
+
+@api_router.get("/interviews/{interview_id}", response_model=InterviewResponse)
+async def get_interview(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get interview details"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    # Get related info
+    candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+    job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+    client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+    
+    return InterviewResponse(
+        interview_id=interview["interview_id"],
+        job_id=interview["job_id"],
+        candidate_id=interview["candidate_id"],
+        client_id=interview["client_id"],
+        candidate_name=candidate.get("name") if candidate else None,
+        job_title=job.get("title") if job else None,
+        company_name=client.get("company_name") if client else None,
+        interview_mode=interview["interview_mode"],
+        interview_duration=interview["interview_duration"],
+        scheduled_start_time=interview.get("scheduled_start_time"),
+        scheduled_end_time=interview.get("scheduled_end_time"),
+        time_zone=interview["time_zone"],
+        interview_status=interview["interview_status"],
+        meeting_link=interview.get("meeting_link"),
+        additional_instructions=interview.get("additional_instructions"),
+        invite_sent=interview.get("invite_sent", False),
+        invite_sent_by=interview.get("invite_sent_by"),
+        candidate_confirmation_timestamp=interview.get("candidate_confirmation_timestamp"),
+        no_show_flag=interview.get("no_show_flag", False),
+        no_show_count=interview.get("no_show_count", 0),
+        proposed_slots=interview.get("proposed_slots", []),
+        selected_slot_id=interview.get("selected_slot_id"),
+        created_at=interview["created_at"],
+        updated_at=interview["updated_at"],
+        created_by=interview["created_by"]
+    )
+
+
+@api_router.put("/interviews/{interview_id}", response_model=InterviewResponse)
+async def update_interview(
+    interview_id: str,
+    update_data: InterviewUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update interview details"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    update_dict = update_data.model_dump(exclude_unset=True)
+    update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": update_dict}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_UPDATE",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        previous_value={"status": interview["interview_status"]},
+        new_value=update_dict
+    )
+    
+    return await get_interview(interview_id, current_user)
+
+
+@api_router.post("/interviews/{interview_id}/book-slot", response_model=InterviewResponse)
+async def book_interview_slot(
+    interview_id: str,
+    slot_selection: CandidateSlotSelection,
+    current_user: dict = Depends(get_current_user)
+):
+    """Candidate books an interview slot"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Verify interview is in correct status
+    if interview["interview_status"] != "Awaiting Candidate Confirmation":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Interview is not awaiting confirmation (current status: {interview['interview_status']})"
+        )
+    
+    # Find the selected slot
+    selected_slot = None
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_selection.slot_id:
+            selected_slot = slot
+            break
+    
+    if not selected_slot:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Slot not found"
+        )
+    
+    if not selected_slot.get("is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Slot is no longer available"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Update interview with selected slot
+    update_data = {
+        "selected_slot_id": slot_selection.slot_id,
+        "scheduled_start_time": selected_slot["start_time"],
+        "scheduled_end_time": selected_slot["end_time"],
+        "interview_status": "Confirmed" if slot_selection.confirmed else "Awaiting Candidate Confirmation",
+        "candidate_confirmation_timestamp": now if slot_selection.confirmed else None,
+        "updated_at": now
+    }
+    
+    # Mark selected slot as unavailable
+    updated_slots = []
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_selection.slot_id:
+            slot["is_available"] = False
+        updated_slots.append(slot)
+    update_data["proposed_slots"] = updated_slots
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": update_data}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_SLOT_BOOKED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        new_value={
+            "slot_id": slot_selection.slot_id,
+            "start_time": selected_slot["start_time"],
+            "confirmed": slot_selection.confirmed
+        }
+    )
+    
+    return await get_interview(interview_id, current_user)
+
+
+@api_router.post("/interviews/{interview_id}/send-invite")
+async def send_interview_invite(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark interview invite as sent"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "invite_sent": True,
+            "invite_sent_by": current_user["email"],
+            "interview_status": "Scheduled" if interview["interview_status"] == "Confirmed" else interview["interview_status"],
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_INVITE_SENT",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"]
+    )
+    
+    return {"message": "Invite marked as sent", "interview_id": interview_id}
+
+
+@api_router.post("/interviews/{interview_id}/mark-completed")
+async def mark_interview_completed(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark interview as completed"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "interview_status": "Completed",
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_COMPLETED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"]
+    )
+    
+    return {"message": "Interview marked as completed", "interview_id": interview_id}
+
+
+@api_router.post("/interviews/{interview_id}/mark-no-show")
+async def mark_interview_no_show(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark interview as no-show"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Increment no-show count for candidate
+    current_no_show_count = interview.get("no_show_count", 0) + 1
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "interview_status": "No Show",
+            "no_show_flag": True,
+            "no_show_count": current_no_show_count,
+            "updated_at": now
+        }}
+    )
+    
+    # Update candidate's no-show count in candidates collection
+    await db.candidates.update_one(
+        {"candidate_id": interview["candidate_id"]},
+        {"$inc": {"no_show_count": 1}}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_NO_SHOW",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        metadata={"no_show_count": current_no_show_count}
+    )
+    
+    return {"message": "Interview marked as no-show", "interview_id": interview_id, "no_show_count": current_no_show_count}
+
+
+@api_router.post("/interviews/{interview_id}/cancel")
+async def cancel_interview(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Cancel an interview"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "interview_status": "Cancelled",
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_CANCELLED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"]
+    )
+    
+    return {"message": "Interview cancelled", "interview_id": interview_id}
+
+
+@api_router.get("/interviews/stats/pipeline", response_model=InterviewPipelineStats)
+async def get_interview_pipeline_stats(
+    client_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get interview pipeline statistics for dashboard"""
+    query = {}
+    
+    # Tenant filtering
+    if current_user["role"] == "client_user":
+        query["client_id"] = current_user["client_id"]
+    elif client_id:
+        query["client_id"] = client_id
+    
+    # Get counts by status
+    pipeline = [
+        {"$match": query},
+        {"$group": {
+            "_id": "$interview_status",
+            "count": {"$sum": 1}
+        }}
+    ]
+    
+    status_counts = await db.interviews.aggregate(pipeline).to_list(100)
+    
+    # Process results
+    stats = {
+        "total_interviews": 0,
+        "awaiting_confirmation": 0,
+        "confirmed": 0,
+        "scheduled": 0,
+        "completed": 0,
+        "no_shows": 0,
+        "cancelled": 0
+    }
+    
+    status_mapping = {
+        "Awaiting Candidate Confirmation": "awaiting_confirmation",
+        "Confirmed": "confirmed",
+        "Scheduled": "scheduled",
+        "Completed": "completed",
+        "No Show": "no_shows",
+        "Cancelled": "cancelled"
+    }
+    
+    for item in status_counts:
+        status_key = status_mapping.get(item["_id"])
+        if status_key:
+            stats[status_key] = item["count"]
+        stats["total_interviews"] += item["count"]
+    
+    return InterviewPipelineStats(**stats)
+
+
+@api_router.get("/candidates/{candidate_id}/interviews", response_model=List[InterviewListItem])
+async def get_candidate_interviews(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all interviews for a candidate"""
+    # Verify candidate exists
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Candidate not found"
+        )
+    
+    # Get job and check tenant
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    
+    if current_user["role"] == "client_user":
+        if job and job["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    interviews = await db.interviews.find(
+        {"candidate_id": candidate_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    result = []
+    for interview in interviews:
+        result.append(InterviewListItem(
+            interview_id=interview["interview_id"],
+            job_id=interview["job_id"],
+            candidate_id=interview["candidate_id"],
+            candidate_name=candidate.get("name"),
+            job_title=job.get("title") if job else None,
+            interview_mode=interview["interview_mode"],
+            interview_status=interview["interview_status"],
+            scheduled_start_time=interview.get("scheduled_start_time"),
+            created_at=interview["created_at"]
+        ))
+    
+    return result
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy"}
