@@ -405,6 +405,99 @@ class CVVersionListItem(BaseModel):
     delete_type: Optional[str] = None
 
 
+# ============ INTERVIEW ORCHESTRATION MODELS ============
+
+NOTICE_PERIOD_OPTIONS = [0, 7, 15, 30, 45, 60, 90]  # Days
+
+class InterviewSlot(BaseModel):
+    """Individual time slot for interview"""
+    slot_id: str
+    start_time: datetime
+    end_time: datetime
+    duration_minutes: int
+    is_available: bool = True
+
+class InterviewCreate(BaseModel):
+    """Create new interview - client proposes slots"""
+    job_id: str
+    candidate_id: str
+    interview_mode: Literal["Video", "Phone", "Onsite"]
+    interview_duration: int = Field(ge=15, le=240, description="Duration in minutes")
+    time_zone: str = Field(default="Asia/Kolkata")
+    proposed_slots: List[dict]  # List of {start_time, end_time}
+    meeting_link: Optional[str] = None
+    additional_instructions: Optional[str] = None
+
+class InterviewUpdate(BaseModel):
+    """Update interview details"""
+    interview_mode: Optional[Literal["Video", "Phone", "Onsite"]] = None
+    meeting_link: Optional[str] = None
+    additional_instructions: Optional[str] = None
+    interview_status: Optional[Literal[
+        "Draft",
+        "Awaiting Candidate Confirmation",
+        "Confirmed",
+        "Scheduled",
+        "Completed",
+        "No Show",
+        "Cancelled"
+    ]] = None
+
+class CandidateSlotSelection(BaseModel):
+    """Candidate selects a slot"""
+    slot_id: str
+    confirmed: bool = True
+
+class InterviewResponse(BaseModel):
+    """Interview response model"""
+    interview_id: str
+    job_id: str
+    candidate_id: str
+    client_id: str
+    candidate_name: Optional[str] = None
+    job_title: Optional[str] = None
+    company_name: Optional[str] = None
+    interview_mode: str
+    interview_duration: int
+    scheduled_start_time: Optional[str] = None
+    scheduled_end_time: Optional[str] = None
+    time_zone: str
+    interview_status: str
+    meeting_link: Optional[str] = None
+    additional_instructions: Optional[str] = None
+    invite_sent: bool
+    invite_sent_by: Optional[str] = None
+    candidate_confirmation_timestamp: Optional[str] = None
+    no_show_flag: bool
+    no_show_count: int = 0
+    proposed_slots: List[dict]
+    selected_slot_id: Optional[str] = None
+    created_at: str
+    updated_at: str
+    created_by: str
+
+class InterviewListItem(BaseModel):
+    """Lightweight interview item for lists"""
+    interview_id: str
+    job_id: str
+    candidate_id: str
+    candidate_name: Optional[str] = None
+    job_title: Optional[str] = None
+    interview_mode: str
+    interview_status: str
+    scheduled_start_time: Optional[str] = None
+    created_at: str
+
+class InterviewPipelineStats(BaseModel):
+    """Interview pipeline statistics for dashboard"""
+    total_interviews: int
+    awaiting_confirmation: int
+    confirmed: int
+    scheduled: int
+    completed: int
+    no_shows: int
+    cancelled: int
+
 
 # ============ UTILITIES ============
 
