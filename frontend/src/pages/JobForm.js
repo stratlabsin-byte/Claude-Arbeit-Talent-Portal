@@ -8,10 +8,21 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { toast } from 'sonner';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// Notice period options in days
+const NOTICE_PERIOD_OPTIONS = [
+  { value: 0, label: 'Immediate' },
+  { value: 7, label: '1 Week' },
+  { value: 15, label: '15 Days' },
+  { value: 30, label: '1 Month' },
+  { value: 45, label: '45 Days' },
+  { value: 60, label: '2 Months' },
+  { value: 90, label: '3 Months' }
+];
 
 export const JobForm = () => {
   const navigate = useNavigate();
@@ -19,13 +30,16 @@ export const JobForm = () => {
   const { token, logout, user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [clients, setClients] = useState([]);
+  const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
     title: '',
     location: '',
     employment_type: 'Full-time',
     experience_range: { min_years: 0, max_years: 0 },
-    salary_range: { min_amount: '', max_amount: '', currency: 'USD' },
+    salary_range: { min_amount: '', max_amount: '', currency: 'INR' },
     work_model: 'Onsite',
+    city: '',
+    notice_period_days: '',
     required_skills: '',
     description: '',
     status: 'Active',
@@ -34,6 +48,7 @@ export const JobForm = () => {
 
   const isEditMode = Boolean(jobId);
   const isAdminOrRecruiter = ['admin', 'recruiter'].includes(user?.role);
+  const requiresCity = ['Onsite', 'Hybrid'].includes(formData.work_model);
 
   useEffect(() => {
     if (isAdminOrRecruiter) {
@@ -66,8 +81,10 @@ export const JobForm = () => {
         location: job.location,
         employment_type: job.employment_type,
         experience_range: job.experience_range,
-        salary_range: job.salary_range || { min_amount: '', max_amount: '', currency: 'USD' },
+        salary_range: job.salary_range || { min_amount: '', max_amount: '', currency: 'INR' },
         work_model: job.work_model,
+        city: job.city || '',
+        notice_period_days: job.notice_period_days ?? '',
         required_skills: job.required_skills.join(', '),
         description: job.description,
         status: job.status,
@@ -79,8 +96,38 @@ export const JobForm = () => {
     }
   };
 
+  const validateForm = () => {
+    const newErrors = {};
+    
+    // Experience range validation
+    if (formData.experience_range.max_years < formData.experience_range.min_years) {
+      newErrors.experience_range = 'Maximum experience must be greater than or equal to minimum';
+    }
+    
+    // Salary range validation (if provided)
+    if (formData.salary_range.min_amount && formData.salary_range.max_amount) {
+      if (parseInt(formData.salary_range.max_amount) < parseInt(formData.salary_range.min_amount)) {
+        newErrors.salary_range = 'Maximum salary must be greater than or equal to minimum';
+      }
+    }
+    
+    // City validation for Onsite/Hybrid
+    if (requiresCity && !formData.city.trim()) {
+      newErrors.city = 'City is required for Onsite and Hybrid work models';
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    if (!validateForm()) {
+      toast.error('Please fix the validation errors');
+      return;
+    }
+    
     setLoading(true);
 
     try {
@@ -93,7 +140,9 @@ export const JobForm = () => {
               max_amount: formData.salary_range.max_amount ? parseInt(formData.salary_range.max_amount) : null,
               currency: formData.salary_range.currency
             }
-          : null
+          : null,
+        city: requiresCity ? formData.city : null,
+        notice_period_days: formData.notice_period_days !== '' ? parseInt(formData.notice_period_days) : null
       };
 
       if (isEditMode) {
@@ -118,6 +167,10 @@ export const JobForm = () => {
 
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear error when field is updated
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: null }));
+    }
   };
 
   const updateNestedField = (parent, field, value) => {
@@ -125,16 +178,21 @@ export const JobForm = () => {
       ...prev,
       [parent]: { ...prev[parent], [field]: value }
     }));
+    // Clear error when field is updated
+    if (errors[parent]) {
+      setErrors(prev => ({ ...prev, [parent]: null }));
+    }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50" data-testid="job-form-page">
       <nav className="bg-blue-900 text-white p-4 shadow-lg">
         <div className="container mx-auto flex justify-between items-center">
           <Button
             onClick={() => navigate(isEditMode ? `/jobs/${jobId}` : '/jobs')}
             variant="ghost"
             className="text-white hover:bg-blue-800"
+            data-testid="back-button"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
@@ -145,13 +203,13 @@ export const JobForm = () => {
       <div className="container mx-auto p-8 max-w-4xl">
         <Card className="shadow-xl">
           <CardHeader className="bg-gradient-to-r from-blue-900 to-blue-800 text-white">
-            <CardTitle className="text-3xl">
+            <CardTitle className="text-3xl" data-testid="form-title">
               {isEditMode ? 'Edit Job Requirement' : 'Create Job Requirement'}
             </CardTitle>
           </CardHeader>
           
           <CardContent className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6" data-testid="job-form">
               {/* Client Selection (Admin/Recruiter only) */}
               {isAdminOrRecruiter && !isEditMode && (
                 <div>
@@ -161,6 +219,7 @@ export const JobForm = () => {
                     onChange={(e) => updateField('client_id', e.target.value)}
                     className="w-full p-2 border rounded"
                     required
+                    data-testid="client-select"
                   >
                     <option value="">Select a client</option>
                     {clients.map(client => (
@@ -181,6 +240,7 @@ export const JobForm = () => {
                     onChange={(e) => updateField('title', e.target.value)}
                     placeholder="e.g., Senior Software Engineer"
                     required
+                    data-testid="job-title-input"
                   />
                 </div>
                 
@@ -189,8 +249,9 @@ export const JobForm = () => {
                   <Input
                     value={formData.location}
                     onChange={(e) => updateField('location', e.target.value)}
-                    placeholder="e.g., San Francisco, CA"
+                    placeholder="e.g., India, USA, Remote"
                     required
+                    data-testid="location-input"
                   />
                 </div>
               </div>
@@ -204,6 +265,7 @@ export const JobForm = () => {
                     onChange={(e) => updateField('employment_type', e.target.value)}
                     className="w-full p-2 border rounded"
                     required
+                    data-testid="employment-type-select"
                   >
                     <option value="Full-time">Full-time</option>
                     <option value="Part-time">Part-time</option>
@@ -218,6 +280,7 @@ export const JobForm = () => {
                     onChange={(e) => updateField('work_model', e.target.value)}
                     className="w-full p-2 border rounded"
                     required
+                    data-testid="work-model-select"
                   >
                     <option value="Onsite">Onsite</option>
                     <option value="Hybrid">Hybrid</option>
@@ -232,6 +295,7 @@ export const JobForm = () => {
                     onChange={(e) => updateField('status', e.target.value)}
                     className="w-full p-2 border rounded"
                     required
+                    data-testid="status-select"
                   >
                     <option value="Draft">Draft</option>
                     <option value="Active">Active</option>
@@ -240,58 +304,139 @@ export const JobForm = () => {
                 </div>
               </div>
 
+              {/* City (conditional - required for Onsite/Hybrid) */}
+              {requiresCity && (
+                <div>
+                  <Label className="flex items-center gap-1">
+                    City *
+                    <span className="text-xs text-amber-600 ml-2">(Required for {formData.work_model})</span>
+                  </Label>
+                  <Input
+                    value={formData.city}
+                    onChange={(e) => updateField('city', e.target.value)}
+                    placeholder="e.g., Mumbai, Bangalore, Delhi NCR"
+                    required={requiresCity}
+                    className={errors.city ? 'border-red-500' : ''}
+                    data-testid="city-input"
+                  />
+                  {errors.city && (
+                    <p className="text-red-500 text-sm mt-1 flex items-center gap-1" data-testid="city-error">
+                      <AlertCircle className="h-4 w-4" />
+                      {errors.city}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Notice Period */}
+              <div>
+                <Label>Notice Period Preference</Label>
+                <select
+                  value={formData.notice_period_days}
+                  onChange={(e) => updateField('notice_period_days', e.target.value)}
+                  className="w-full p-2 border rounded"
+                  data-testid="notice-period-select"
+                >
+                  <option value="">No preference</option>
+                  {NOTICE_PERIOD_OPTIONS.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">Maximum notice period acceptable for this role</p>
+              </div>
+
               {/* Experience Range */}
               <div>
                 <Label>Experience Range (years) *</Label>
                 <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    type="number"
-                    min="0"
-                    value={formData.experience_range.min_years}
-                    onChange={(e) => updateNestedField('experience_range', 'min_years', parseInt(e.target.value) || 0)}
-                    placeholder="Min years"
-                    required
-                  />
-                  <Input
-                    type="number"
-                    min="0"
-                    value={formData.experience_range.max_years}
-                    onChange={(e) => updateNestedField('experience_range', 'max_years', parseInt(e.target.value) || 0)}
-                    placeholder="Max years"
-                    required
-                  />
+                  <div>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.experience_range.min_years}
+                      onChange={(e) => updateNestedField('experience_range', 'min_years', parseInt(e.target.value) || 0)}
+                      placeholder="Min years"
+                      required
+                      className={errors.experience_range ? 'border-red-500' : ''}
+                      data-testid="min-experience-input"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Minimum</p>
+                  </div>
+                  <div>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.experience_range.max_years}
+                      onChange={(e) => updateNestedField('experience_range', 'max_years', parseInt(e.target.value) || 0)}
+                      placeholder="Max years"
+                      required
+                      className={errors.experience_range ? 'border-red-500' : ''}
+                      data-testid="max-experience-input"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Maximum</p>
+                  </div>
                 </div>
+                {errors.experience_range && (
+                  <p className="text-red-500 text-sm mt-1 flex items-center gap-1" data-testid="experience-error">
+                    <AlertCircle className="h-4 w-4" />
+                    {errors.experience_range}
+                  </p>
+                )}
               </div>
 
-              {/* Salary Range */}
+              {/* Salary/CTC Range */}
               <div>
-                <Label>Salary Range (optional)</Label>
+                <Label>CTC Range (optional)</Label>
                 <div className="grid grid-cols-3 gap-4">
-                  <Input
-                    type="number"
-                    min="0"
-                    value={formData.salary_range.min_amount}
-                    onChange={(e) => updateNestedField('salary_range', 'min_amount', e.target.value)}
-                    placeholder="Min amount"
-                  />
-                  <Input
-                    type="number"
-                    min="0"
-                    value={formData.salary_range.max_amount}
-                    onChange={(e) => updateNestedField('salary_range', 'max_amount', e.target.value)}
-                    placeholder="Max amount"
-                  />
-                  <select
-                    value={formData.salary_range.currency}
-                    onChange={(e) => updateNestedField('salary_range', 'currency', e.target.value)}
-                    className="w-full p-2 border rounded"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="INR">INR</option>
-                  </select>
+                  <div>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={formData.salary_range.min_amount}
+                      onChange={(e) => updateNestedField('salary_range', 'min_amount', e.target.value)}
+                      placeholder="Min CTC"
+                      className={errors.salary_range ? 'border-red-500' : ''}
+                      data-testid="min-salary-input"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Minimum</p>
+                  </div>
+                  <div>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={formData.salary_range.max_amount}
+                      onChange={(e) => updateNestedField('salary_range', 'max_amount', e.target.value)}
+                      placeholder="Max CTC"
+                      className={errors.salary_range ? 'border-red-500' : ''}
+                      data-testid="max-salary-input"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Maximum</p>
+                  </div>
+                  <div>
+                    <select
+                      value={formData.salary_range.currency}
+                      onChange={(e) => updateNestedField('salary_range', 'currency', e.target.value)}
+                      className="w-full p-2 border rounded"
+                      data-testid="currency-select"
+                    >
+                      <option value="INR">INR</option>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                    </select>
+                    <p className="text-xs text-gray-500 mt-1">Currency</p>
+                  </div>
                 </div>
+                {errors.salary_range && (
+                  <p className="text-red-500 text-sm mt-1 flex items-center gap-1" data-testid="salary-error">
+                    <AlertCircle className="h-4 w-4" />
+                    {errors.salary_range}
+                  </p>
+                )}
               </div>
 
               {/* Required Skills */}
@@ -302,6 +447,7 @@ export const JobForm = () => {
                   onChange={(e) => updateField('required_skills', e.target.value)}
                   placeholder="e.g., Python, React, Node.js, AWS"
                   required
+                  data-testid="skills-input"
                 />
                 <p className="text-xs text-gray-500 mt-1">Separate skills with commas</p>
               </div>
@@ -315,6 +461,7 @@ export const JobForm = () => {
                   placeholder="Provide a detailed job description..."
                   rows={8}
                   required
+                  data-testid="description-textarea"
                 />
               </div>
 
@@ -324,6 +471,7 @@ export const JobForm = () => {
                   type="submit"
                   className="bg-blue-900 hover:bg-blue-800"
                   disabled={loading}
+                  data-testid="submit-button"
                 >
                   <Save className="h-4 w-4 mr-2" />
                   {loading ? 'Saving...' : (isEditMode ? 'Update Job' : 'Create Job')}
@@ -332,6 +480,7 @@ export const JobForm = () => {
                   type="button"
                   variant="outline"
                   onClick={() => navigate(isEditMode ? `/jobs/${jobId}` : '/jobs')}
+                  data-testid="cancel-button"
                 >
                   Cancel
                 </Button>
