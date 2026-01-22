@@ -165,6 +165,8 @@ class JobUpdate(BaseModel):
     required_skills: Optional[list[str]] = None
     description: Optional[str] = None
     status: Optional[Literal["Draft", "Active", "Closed"]] = None
+    city: Optional[str] = None
+    notice_period_days: Optional[int] = None
 
 class JobResponse(BaseModel):
     job_id: str
