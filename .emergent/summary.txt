@@ -1,163 +1,66 @@
 <analysis>**original_problem_statement:**
-The user, who runs an HR services company called “Arbeit”, wants to build a multi-tenant web app named “Arbeit Talent Portal”.
+The user wants to build a multi-tenant web app named “Arbeit Talent Portal”. The initial phase involved creating core features like authentication, job and candidate management, AI-powered resume parsing and story generation, and a client review workflow.
+
+The project has since expanded significantly with two major new feature requests:
+1.  **Full Enterprise Governance:** Implement a comprehensive system for Role-Based Access Control (RBAC), detailed audit logging, an access matrix viewer, and exportable governance reports.
+2.  **Interview Orchestration:** Implement an end-to-end interview management system. This includes a new  domain model, a workflow for clients to submit interview slots, a booking page for candidates, a multi-channel reminder engine (email, WhatsApp, SMS), and no-show detection.
 
 **PRODUCT REQUIREMENTS:**
-- **Roles:**
-  - Arbeit Admin/Recruiter (internal)
-  - Client User (for each client company)
-- **Core flows:**
-  1.  **Client Authentication:** Clients sign in with email + password and see only their own data.
-  2.  **Job Submission:** Clients submit hiring requirements (job roles).
-  3.  **Candidate Upload:** Recruiters upload candidate CVs or enter data manually for a specific job.
-  4.  **AI Candidate Story:** The system should parse the CV and job details to generate a visual, portfolio-style Candidate Story (headline, summary, timeline, skills, fit score, impact highlights). This will be structured JSON rendered by the frontend.
-  5.  **Candidate Review:** Clients can review candidates with actions: “Approve for interview”, “Keep in pipeline”, “Reject”, and add comments.
-  6.  **Redacted CV:** Clients can view the original CV, but all contact information (email, phone, LinkedIn) must be redacted.
-- **Non-functional:**
-  - Strict multi-tenant data isolation.
-  - A modern, clean, and professional UI.
-- **Tech Stack Choices:**
-  - **Authentication:** Custom JWT-based email/password.
-  - **File Storage:** Local file storage for uploads.
-  - **CV Parsing & Story Generation:** AI-powered via a user-provided OpenAI key.
+-   **Requirement Form Hardening:** The job creation form must be enhanced with strict frontend and backend validation for experience range, CTC range, location type (with conditional city field), and notice period.
+-   **Interview Domain Model:** A new  collection must be created to track all aspects of the interview process.
+-   **Interview Scheduling Flow:** Clients must be able to propose multiple interview slots. Candidates must be able to view these slots and book one. The interview is only scheduled after explicit candidate confirmation.
+-   **Reminders & No-Show Logic:** A background service should send automated reminders via multiple channels. The system should detect and flag candidate no-shows.
+-   **Dashboard Updates:** Recruiter and Client dashboards must be updated to provide visibility into the interview pipeline.
 
 **User's preferred language**: English
 
 **what currently exists?**
-A full-stack FastAPI and React application where all major features from Phase 1 through Phase 6 have been implemented. This includes user authentication, client and job management, candidate management (with CV upload), an AI-powered story generation feature, a client review workflow, and a candidate storyboarding view with PDF export.
-
-The initial AI integration using  was replaced with the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
-
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit Python SDK due to API key authentication issues. The system now relies on a user-provided  stored in the  file. The agent has recently been working on fixing a series of bugs reported by the user after the main features were completed.
+A full-stack application with a FastAPI backend and React frontend.
+-   **Core Features:** User authentication, job/candidate/client CRUD, AI story generation, and PDF export are functional.
+-   **Governance Backend:** A comprehensive RBAC and audit logging system is implemented on the backend. This includes , , and  collections, permission-checking decorators, and API endpoints for managing roles and assignments. The system was tested with a dedicated pytest suite.
+-   **Resume Versioning:** The backend supports uploading new CVs for existing candidates, which creates a version history. Replacing a CV automatically triggers AI re-parsing and story regeneration. This feature is also covered by automated tests.
+-   **Admin Functionality:** Admins have delete capabilities for jobs, candidates, and clients, accessible via UI buttons.
+-   **UI Shells:** Frontend components for the Governance Console and Resume Version Management have been created but require full implementation to be interactive.
 
 **Last working item**:
-- **Last item agent was working:** Fixing a bug where the CV viewer on the candidate detail page was showing a blank screen instead of rendering the uploaded PDF.
-- **Status:** IN PROGRESS
-- **Agent Testing Done:** N
-- **Which testing method agent to use?** manual testing by curl
-- **User Testing Done:** N
+-   **Last item agent was working:** The agent began implementing the Interview Orchestration feature. Specifically, they enhanced the backend Pydantic models (, ) in  to include the new mandatory fields and validation logic (experience, CTC, location type, notice period) as requested in the new specification.
+-   **Status:** IN PROGRESS
+-   **Agent Testing Done:** N
+-   **Which testing method agent to use?** backend testing agent
+-   **User Testing Done:** N
 
 **All Pending/In progress Issue list**:
-- **Issue 1: CV Viewer is blank (P0)**
-  - **Description:** The user reported that the CV viewer is blank. The agent's previous fix, which involved using an  with the , did not work.
-  - **Attempted fixes:** The agent correctly diagnosed that the backend is not serving the uploaded files from the  directory.
-  - **Next debug checklist:**
-    1.  Modify  to add a static file route. Mount the  directory to serve files from  under a URL path like .
-    2.  Ensure that the  stored in the database for each candidate points to the correct static path (e.g., ). The API prefix is needed for the ingress.
-    3.  Restart the backend service.
-    4.  Navigate to a candidate detail page and use the  to confirm the PDF is now rendering correctly within the iframe.
-  - **Why fix this issue and what will be achieved with the fix?** To allow recruiters and admins to view the original CVs of candidates, which is a core product requirement.
-  - **Status:** IN PROGRESS
-  - **Is recurring issue?** Y
-  - **Should Test frontend/backend/both after fix?** both
-- **Issue 2: AI Story Generation still fails intermittently (P1)**
-  - **Description:** The user has repeatedly reported that clicking Regenerate Story results in a fallback error message (AI story generation failed).
-  - **Attempted fixes:** The agent identified a max tokens error (400 Bad Request) from the OpenAI API, caused by sending an overly large JSON payload. A fix was implemented to send only essential candidate data to the LLM. This fix needs re-verification.
-  - **Next debug checklist:**
-    1.  After the CV viewer is fixed, test the Regenerate Story button again.
-    2.  Check the backend logs for any  errors or other API errors from OpenAI.
-  - **Status:** USER VERIFICATION PENDING
-  - **Is recurring issue?** Y
-  - **Should Test frontend/backend/both after fix?** backend
-- **Issue 3: Job Fit Score is static at 75% (P1)**
-  - **Description:** The user reported that the fit score is always the fallback value of 75% instead of being dynamically calculated.
-  - **Attempted fixes:** The agent implemented logic to derive the score from the AI response and to prevent the fallback from always overriding it. This needs re-verification.
-  - **Next debug checklist:**
-    1.  After the CV viewer is fixed, upload a few different resumes for the same job.
-    2.  Verify on the Candidate Story page that the fit score is dynamic and reflects the content of each resume.
-  - **Status:** USER VERIFICATION PENDING
-  - **Is recurring issue?** Y
-  - **Should Test frontend/backend/both after fix?** both
+There are no pending bugs. The focus is on new feature development.
 
 **In progress Task List**:
-None.
+-   **Task 1: Implement Interview Orchestration Feature (P0)**
+    -   **Description:** Build the complete interview management system as per the detailed user specification.
+    -   **Where to resume:** The backend job models have been updated. The next step is to integrate the new  domain model (from ) into  and begin building the API endpoints for creating interviews and managing interview slots.
+    -   **What will be achieved with this?** The application will have a complete, robust system for scheduling, confirming, and monitoring interviews.
+    -   **Status:** IN PROGRESS
+    -   **Should Test frontend/backend/both after fix?** both
+    -   **Blocked on something:** No.
 
 **Upcoming and Future Tasks**
-- **Upcoming Tasks:**
-    - **Phase 7: Comprehensive E2E Testing (P0):** Perform comprehensive end-to-end testing of the entire application across all user roles (Admin, Recruiter, Client) to ensure stability and catch any remaining regressions before final delivery.
-- **Future Tasks:**
-    - Final UI/UX polish based on user feedback.
+-   **Upcoming Tasks:**
+    -   **(P0) Backend - Interview Endpoints:** Implement API endpoints for clients to submit interview availability and for candidates to book a slot.
+    -   **(P0) Frontend - Enhanced Job Form:** Update the UI in  to match the new backend validation rules (e.g., using dropdowns for ranges and notice period).
+    -   **(P1) Frontend - Governance & Resume UI Implementation:** Wire up the existing UI shells for the Governance Console and Resume Version Management to their respective backend APIs to make them fully functional.
+    -   **(P1) Frontend - Interview Scheduling UI:** Build the UI for clients to propose interview slots and the candidate-facing page to book them.
+    -   **(P2) Reminder Engine & No-Show Detection:** Implement the background job and 3rd party integrations (e.g., Twilio) for sending reminders and flagging no-shows.
+    -   **(P2) Dashboard Updates:** Add interview pipeline widgets to the Admin and Client dashboards.
+-   **Future Tasks:**
+    -   Final UI/UX polish across the application.
 
 **Completed work in this session**
-- **Phase 4b: Candidate Management Frontend** - Implemented UI for listing, adding, and viewing candidates.
-- **Phase 5: Client Review Workflow** - Implemented backend and frontend for commenting and status updates (Approve/Reject/Pipeline).
-- **Phase 6: Candidate Storyboarding** - Implemented a premium story view page with PDF export functionality.
-- **RecruitAssist AI Integration** - Switched from  to the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
-
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit SDK and integrated the user-provided AI system prompt.
-- **Bug Fixes** - Addressed several critical bugs, including AI token limits, Pydantic validation errors, and incorrect CV text extraction during upload.
+-   **Full Enterprise Governance Backend:** Implemented and tested RBAC, audit logging, and permission checks.
+-   **Resume Versioning Backend:** Implemented and tested CV replacement with AI re-processing and version history.
+-   **Admin Delete Functionality:** Added backend endpoints and UI buttons for admins to delete jobs, candidates, and clients.
+-   **UI Shell Creation:** Built the basic React components and pages for the Governance Console and Resume Version Management.
+-   **UI/UX Fixes:** Added a Back to Dashboard link in the Governance Console and removed a technical debug message from the Client Dashboard.
 
 **Earlier issues found/mentioned but not fixed**
-All known issues are listed in the **All Pending/In progress Issue list**. The primary recurring problem has been the AI integration returning fallback data due to various errors (authentication, token limits, response parsing), which the agent has been progressively debugging.
+All previously mentioned user issues have been addressed.
 
 **Known issue recurrence from previous fork**
 None.
@@ -166,229 +69,85 @@ None.
 
 
 **Key Technical Concepts**
-- **Backend:** FastAPI, Pydantic, usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
-
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit SDK
-- **Frontend:** React, Tailwind CSS, shadcn/ui
-- **Database:** MongoDB
-- **Authentication:** JWT with role-based access
-- **AI Integration:** Direct calls to OpenAI API using a user-provided key. The system is designed with graceful fallbacks if the API call fails.
-- **File Handling:** CVs are uploaded to a local  directory. PDF content is extracted using . PDF generation for export uses .
+-   **Backend:** FastAPI, Pydantic for data validation (including new conditional logic).
+-   **Frontend:** React, Tailwind CSS, shadcn/ui.
+-   **Database:** MongoDB.
+-   **Authentication:** JWT with a granular, client-specific RBAC layer.
+-   **Governance:** Detailed audit logging for all critical actions.
+-   **CV Management:** Resume versioning with AI re-processing on replacement.
 
 **key DB schema**
-- **users:** {email, password_hash, role, client_id, name}
-- **clients:** {company_name, status}
-- **jobs:** {client_id, title, description, requirements, status}
-- **candidates:** {job_id, name, parsed_resume, redacted_resume, ai_story_json, cv_file_url, status, story_last_generated}
-- **candidate_reviews:** {candidate_id, user_id, action, comment, timestamp}
+-   **users:** {email, password_hash, role, client_id, name}
+-   **clients:** {company_name, status}
+-   **jobs:** {client_id, title, description, requirements, status, **location_type, notice_period**}
+-   **candidates:** {job_id, name, cv_file_url, ...}
+-   **client_roles (New):** {client_id, name, permissions (JSON), ...}
+-   **user_client_roles (New):** {user_id, client_id, client_role_id, ...}
+-   **audit_logs (New):** {user_id, client_id, action_type, entity_type, entity_id, metadata, ...}
+-   **candidate_cv_versions (New):** {candidate_id, version_number, file_url, is_active, ...}
+-   **interviews (New, pending implementation):** {interview_id, job_id, candidate_id, status, ...}
 
 **changes in tech stack**
-- **AI Integration:** Switched from  library to the direct usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
-
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit Python SDK.
-- **File Parsing:** Added  to read text from uploaded PDF files.
+-   None. The stack remains FastAPI, React, and MongoDB.
 
 **All files of reference**
-- : The single most important file. Contains all backend logic, API endpoints, database models, and the AI integration code. It was heavily modified to add all features and bug fixes.
-- : The main page for viewing candidate information. It hosts the CV viewer and other components.
-- : The component responsible for rendering the CV. It was recently modified to use an iframe but is currently not working.
-- : Contains the  provided by the user.
+-   : The monolithic backend file containing all existing APIs, data models, and business logic. It was recently updated with enhanced job validation.
+-   : New file created to hold Pydantic models for the upcoming Interview Orchestration feature.
+-   : Will need to be updated to support the new, stricter job requirement fields.
+-   : This new directory contains the UI shells for all governance-related pages.
+
+**Areas that need refactoring**:
+-   The  file has grown very large and contains logic for all features (auth, jobs, candidates, governance, etc.). It should be broken down into smaller, domain-specific modules (e.g., using FastAPI's ) to improve maintainability.
+
+**key api endpoints**
+-   **Admin Deletion:** , , 
+-   **CV Versioning:**  (Replace), 
+-   **Governance:** , , 
 
 **Critical Info for New Agent**
-- The most critical, user-facing bug is the **blank CV viewer**. The immediate priority is to implement a static file serving route in  to serve files from the  directory.
-- The AI integration now uses the usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
+-   You are in the middle of a major feature implementation: **Interview Orchestration**. The immediate priority is to build the backend API endpoints for this feature.
+-   The frontend UI components for the recently-added Governance and Resume Versioning features exist as shells but are not yet functional. They need to be connected to the backend APIs.
+-   The user has a strong preference for a specific Premium editorial layout design system. All new UI work must adhere to this style.
+-   Be mindful that  is a monolithic file. Adding new, complex logic requires care. Refactoring it into smaller routers would be a valuable long-term improvement.
 
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
+**documents and test reports created in this job**
+-   
+-   
 
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit SDK directly with a key from . Many previous bugs were related to the AI returning fallback data. After fixing the CV viewer, you must re-verify that the AI story generation and fit score calculation are working dynamically and not using fallbacks.
-- The AI call was failing due to exceeding token limits. A fix was applied in  to send a smaller, curated payload to the LLM. Be mindful of this if you modify the data sent to the AI.
-
-**documents created in this job**
-None.
-
-**Last 10 User Messages and any pending user messages**
-1.  **User:** Reports Story Regen, Fit Score, and Highlights are broken. (Resolved)
-2.  **Agent:** Claims to have fixed the issues.
-3.  **User:** Reports Story Regen, CV Viewer, and Fit Score are *still* broken.
-4.  **Agent:** Identifies token limit for AI failure, iframe for CV viewer, and improves fit score logic. Claims to have fixed the issues.
-5.  **User:** Confirms CV viewer is now blank and uploads a screenshot. This is the current active problem.
-- **Completion Status:** The last user request (fixing the blank CV viewer) is **IN PROGRESS**.
+**Last 10 User Messages and any pending HUMAN messages**
+1.  **User:** Give me admin user id and password. (Pending)
+2.  **User:** (Provides a large specification for a new Interview Orchestration feature). (In Progress)
+3.  **User:** When I delete a job, client, or candidate, I get an error which says Method not allowed. (Resolved)
+4.  **User:** In the Governance Console, there is no option for me to go back to the admin dashboard... Also, in the admin panel, I don't see any option to delete anything. (Resolved)
+5.  **User:** Change from Manage your job requirements and review qualified candidates submitted by Arbeit recruiters to Manage your job requirements and review qualified candidates submitted by Arbeit. (Resolved)
+6.  **User:** why is this being displayed on client portal? Tenant Isolation Active... (Resolved)
+7.  **User:** (Provides a large specification for the Governance Console and Resume Versioning UI). (Completed)
+8.  **User:** Please begin the next phase: **Full Enterprise Governance**. (Completed)
+9.  **User:** (Asks agent to proceed with the Full Enterprise Governance implementation based on a confirmed plan). (Completed)
+10. **User:** Thanks — great progress so far. Please proceed with Option C: Run full tests on the existing RBAC and audit foundation... (Completed)
 
 **Project Health Check:**
-- **Broken:** CV file rendering on the frontend.
-- **Mocked:** None.
+-   **Broken:** None reported.
+-   **Mocked:** None.
 
 **3rd Party Integrations**
-- **OpenAI:** Uses a User-provided API Key () for resume parsing and story generation via the usage: openai [-h] [-v] [-b API_BASE] [-k API_KEY] [-p PROXY [PROXY ...]]
-              [-o ORGANIZATION] [-t {openai,azure}]
-              [--api-version API_VERSION] [--azure-endpoint AZURE_ENDPOINT]
-              [--azure-ad-token AZURE_AD_TOKEN] [-V]
-              {api,tools,migrate,grit} ...
-
-positional arguments:
-  {api,tools,migrate,grit}
-    api                 Direct API calls
-    tools               Client side tools for convenience
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Set verbosity.
-  -b API_BASE, --api-base API_BASE
-                        What API base url to use.
-  -k API_KEY, --api-key API_KEY
-                        What API key to use.
-  -p PROXY [PROXY ...], --proxy PROXY [PROXY ...]
-                        What proxy to use.
-  -o ORGANIZATION, --organization ORGANIZATION
-                        Which organization to run as (will use your default
-                        organization if not specified)
-  -t {openai,azure}, --api-type {openai,azure}
-                        The backend API to call, must be `openai` or `azure`
-  --api-version API_VERSION
-                        The Azure API version, e.g.
-                        'https://learn.microsoft.com/en-us/azure/ai-
-                        services/openai/reference#rest-api-versioning'
-  --azure-endpoint AZURE_ENDPOINT
-                        The Azure endpoint, e.g.
-                        'https://endpoint.openai.azure.com'
-  --azure-ad-token AZURE_AD_TOKEN
-                        A token from Azure Active Directory,
-                        https://www.microsoft.com/en-
-                        us/security/business/identity-access/microsoft-entra-
-                        id
-  -V, --version         show program's version number and exit SDK.
+-   **OpenAI:** Uses a User-provided API Key ().
+-   **(Upcoming)** **Twilio / Meta Cloud API:** Will be required for WhatsApp/SMS reminders for the Interview Orchestration feature. The agent will need to confirm the choice and obtain API keys from the user.
 
 **Testing status**
-- **Testing agent used after significant changes:** YES, for Phases 4 and 5.
-- **Troubleshoot agent used after agent stuck in loop:** NO.
-- **Test files created:** Existing backend test files were expanded.
-- **Known regressions:** CV viewer functionality, AI story regeneration, and fit score calculation have regressed or were not fully fixed and are the current focus.
+-   **Testing agent used after significant changes:** NO
+-   **Troubleshoot agent used after agent stuck in loop:** NO
+-   **Test files created:**
+    -   
+    -   
+-   **Known regressions:** None.
 
 **Credentials to test flow:**
-Test users for all roles can be seeded by running ✓ Test client already exists
-✓ User admin@arbeit.com already exists
-✓ User recruiter@arbeit.com already exists
-✓ User client@acme.com already exists
-
-============================================================
-PHASE 1 TEST CREDENTIALS
-============================================================
-
-Admin:
-  Email: admin@arbeit.com
-  Password: admin123
-
-Recruiter:
-  Email: recruiter@arbeit.com
-  Password: recruiter123
-
-Client User:
-  Email: client@acme.com
-  Password: client123
-============================================================.
+-   A seed script is available at .
+-   The admin user credentials are:
+    -   **Email:** 
+    -   **Password:** (available in the seed script)
 
 **What agent forgot to execute**
-The agent correctly identified the need for a static file server in the backend to fix the blank CV viewer but has not yet implemented the code. This is the immediate next step.</analysis>
+-   The agent did not explicitly state the admin credentials when asked by the user.
+-   The newly created file  has not yet been imported or used in . This is the immediate next step for the interview feature.</analysis>
