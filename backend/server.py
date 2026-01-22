@@ -8,7 +8,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr, ConfigDict, field_validator
-from typing import Optional, Literal
+from typing import Optional, Literal, List
 from datetime import datetime, timezone, timedelta
 import bcrypt
 import jwt
