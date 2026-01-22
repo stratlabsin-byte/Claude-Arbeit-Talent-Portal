@@ -102,11 +102,27 @@ class ClientUserCreate(BaseModel):
 class ExperienceRange(BaseModel):
     min_years: int = Field(ge=0)
     max_years: int = Field(ge=0)
+    
+    @field_validator('max_years')
+    @classmethod
+    def validate_max(cls, max_years, info):
+        min_years = info.data.get('min_years', 0)
+        if max_years < min_years:
+            raise ValueError('max_years must be >= min_years')
+        return max_years
 
 class SalaryRange(BaseModel):
     min_amount: Optional[int] = None
     max_amount: Optional[int] = None
     currency: str = "USD"
+    
+    @field_validator('max_amount')
+    @classmethod
+    def validate_max(cls, max_amount, info):
+        min_amount = info.data.get('min_amount')
+        if max_amount and min_amount and max_amount < min_amount:
+            raise ValueError('max_amount must be >= min_amount')
+        return max_amount
 
 class JobCreate(BaseModel):
     title: str
@@ -118,7 +134,26 @@ class JobCreate(BaseModel):
     required_skills: list[str] = []
     description: str
     status: Literal["Draft", "Active", "Closed"] = "Active"
-    client_id: Optional[str] = None  # Optional, will be set from token for client_user
+    client_id: Optional[str] = None
+    city: Optional[str] = None  # Mandatory for Onsite/Hybrid
+    notice_period_days: Optional[int] = Field(None, ge=0)  # Notice period in days
+    
+    @field_validator('city')
+    @classmethod
+    def validate_city(cls, city, info):
+        work_model = info.data.get('work_model')
+        if work_model in ["Onsite", "Hybrid"] and not city:
+            raise ValueError('City is mandatory for Onsite and Hybrid work models')
+        return city
+    
+    @field_validator('notice_period_days')
+    @classmethod
+    def validate_notice_period(cls, notice_period_days):
+        if notice_period_days is not None:
+            allowed = [0, 7, 15, 30, 45, 60, 90]
+            if notice_period_days not in allowed:
+                raise ValueError(f'notice_period_days must be one of {allowed}')
+        return notice_period_days
 
 class JobUpdate(BaseModel):
     title: Optional[str] = None
