@@ -222,6 +222,23 @@ export const InterviewsList = ({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    {interview.interview_status === 'Awaiting Candidate Confirmation' && (
+                      <DropdownMenuItem onClick={async () => {
+                        try {
+                          const response = await axios.get(
+                            `${API}/interviews/${interview.interview_id}/booking-link`,
+                            { headers: { Authorization: `Bearer ${token}` } }
+                          );
+                          await navigator.clipboard.writeText(response.data.booking_link);
+                          toast.success('Booking link copied to clipboard!');
+                        } catch (error) {
+                          toast.error('Failed to get booking link');
+                        }
+                      }}>
+                        <Copy className="h-4 w-4 mr-2" />
+                        Copy Booking Link
+                      </DropdownMenuItem>
+                    )}
                     {interview.interview_status === 'Confirmed' && !interview.invite_sent && (
                       <DropdownMenuItem onClick={() => handleAction(interview.interview_id, 'send-invite')}>
                         <Send className="h-4 w-4 mr-2" />
