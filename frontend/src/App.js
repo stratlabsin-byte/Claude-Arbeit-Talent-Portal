@@ -23,6 +23,7 @@ import { RolesPermissions } from './pages/governance/RolesPermissions';
 import { RoleAssignments } from './pages/governance/RoleAssignments';
 import { AccessMatrix } from './pages/governance/AccessMatrix';
 import { AuditLogs } from './pages/governance/AuditLogs';
+import { CandidateBookingPage } from './pages/interviews/CandidateBookingPage';
 
 const DashboardRouter = () => {
   const { user } = useAuth();
@@ -49,8 +50,12 @@ function App() {
       <AuthProvider>
         <Toaster position="top-right" />
         <Routes>
+          {/* Public Routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
+          <Route path="/book/:interviewId/:bookingToken" element={<CandidateBookingPage />} />
+          
+          {/* Protected Routes */}
           <Route
             path="/dashboard"
             element={
