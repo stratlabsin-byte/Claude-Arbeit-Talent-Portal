@@ -212,9 +212,9 @@ class TestGovernanceEndpoints:
             assert "permissions" in role
     
     def test_list_role_assignments(self):
-        """Test GET /api/governance/role-assignments - List role assignments"""
+        """Test GET /api/governance/user-roles - List role assignments"""
         response = requests.get(
-            f"{BASE_URL}/api/governance/role-assignments",
+            f"{BASE_URL}/api/governance/user-roles",
             headers=self.headers
         )
         
@@ -224,9 +224,9 @@ class TestGovernanceEndpoints:
         print(f"Found {len(data)} role assignments")
     
     def test_get_audit_logs(self):
-        """Test GET /api/governance/audit-logs - Get audit logs"""
+        """Test GET /api/governance/audit - Get audit logs"""
         response = requests.get(
-            f"{BASE_URL}/api/governance/audit-logs",
+            f"{BASE_URL}/api/governance/audit",
             headers=self.headers,
             params={"limit": 10}
         )
