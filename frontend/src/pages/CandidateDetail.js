@@ -396,6 +396,48 @@ export const CandidateDetail = () => {
           )}
         </Card>
 
+        {/* Interview Scheduling Section */}
+        <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl">
+          <CardHeader
+            className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white cursor-pointer"
+            onClick={() => toggleSection('interviews')}
+          >
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <Calendar className="h-6 w-6" />
+                <CardTitle className="text-xl">Interviews</CardTitle>
+              </div>
+              <div className="flex items-center gap-2">
+                {canEdit && (
+                  <Button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowScheduler(true);
+                    }}
+                    variant="ghost"
+                    size="sm"
+                    className="text-white hover:bg-white/20"
+                    data-testid="schedule-interview-btn"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Schedule Interview
+                  </Button>
+                )}
+                {expandedSections.interviews ? <ChevronUp /> : <ChevronDown />}
+              </div>
+            </div>
+          </CardHeader>
+          {expandedSections.interviews && (
+            <CardContent className="p-6">
+              <InterviewsList
+                key={interviewsKey}
+                candidateId={candidate.candidate_id}
+                token={token}
+              />
+            </CardContent>
+          )}
+        </Card>
+
         {/* Review & Activity Section (Phase 5) */}
         <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl">
           <CardHeader
@@ -425,6 +467,23 @@ export const CandidateDetail = () => {
           <p><span className="font-medium">Created:</span> {new Date(candidate.created_at).toLocaleString()}</p>
           <p><span className="font-medium">Created by:</span> {candidate.created_by}</p>
         </div>
+
+        {/* Interview Scheduler Dialog */}
+        <Dialog open={showScheduler} onOpenChange={setShowScheduler}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Schedule Interview</DialogTitle>
+            </DialogHeader>
+            <InterviewScheduler
+              candidateId={candidate.candidate_id}
+              candidateName={candidate.name}
+              jobId={candidate.job_id}
+              jobTitle={job?.title || 'Position'}
+              token={token}
+              onScheduled={handleInterviewScheduled}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
