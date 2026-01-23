@@ -49,6 +49,14 @@ export const CandidateDetail = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setCandidate(response.data);
+      
+      // Also fetch job details
+      if (response.data.job_id) {
+        const jobResponse = await axios.get(`${API}/jobs/${response.data.job_id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setJob(jobResponse.data);
+      }
     } catch (error) {
       console.error('Failed to fetch candidate:', error);
       if (error.response?.status === 401) {
@@ -63,6 +71,12 @@ export const CandidateDetail = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleInterviewScheduled = (interview) => {
+    setShowScheduler(false);
+    setInterviewsKey(prev => prev + 1); // Refresh interviews list
+    toast.success('Interview scheduled successfully!');
   };
 
   const handleStatusChange = async (newStatus) => {
