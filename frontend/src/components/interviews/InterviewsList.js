@@ -16,7 +16,9 @@ import {
   AlertCircle,
   Send,
   MoreHorizontal,
-  Eye
+  Eye,
+  Link,
+  Copy
 } from 'lucide-react';
 import {
   DropdownMenu,
