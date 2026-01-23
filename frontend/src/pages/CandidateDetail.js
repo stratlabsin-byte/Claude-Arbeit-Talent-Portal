@@ -6,13 +6,15 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, EyeOff, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, EyeOff, MessageCircle, Calendar, Plus } from 'lucide-react';
 import { CandidateStorySection } from '../components/candidates/CandidateStorySection';
 import { CandidateResumeSection } from '../components/candidates/CandidateResumeSection';
 import { CandidateCVViewer } from '../components/candidates/CandidateCVViewer';
 import { ReviewPanel } from '../components/candidates/ReviewPanel';
 import { ResumeVersionManagement } from '../components/candidates/ResumeVersionManagement';
+import { InterviewScheduler, InterviewsList } from '../components/interviews';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -22,14 +24,18 @@ export const CandidateDetail = () => {
   const { candidateId } = useParams();
   const { token, logout, user } = useAuth();
   const [candidate, setCandidate] = useState(null);
+  const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [regeneratingStory, setRegeneratingStory] = useState(false);
+  const [showScheduler, setShowScheduler] = useState(false);
+  const [interviewsKey, setInterviewsKey] = useState(0);
   const [expandedSections, setExpandedSections] = useState({
     story: true,
     resume: true,
     cv: false,
     versions: false,
+    interviews: true,
     reviews: true
   });
 
