@@ -4337,6 +4337,180 @@ async def get_candidate_interviews(
     return result
 
 
+# ============ PUBLIC CANDIDATE BOOKING ENDPOINTS (No Auth Required) ============
+
+def generate_booking_token(interview_id: str) -> str:
+    """Generate a simple booking token for candidate access"""
+    import hashlib
+    secret = os.environ.get('JWT_SECRET', 'arbeit-secret-key')
+    return hashlib.sha256(f"{interview_id}:{secret}".encode()).hexdigest()[:32]
+
+def verify_booking_token(interview_id: str, token: str) -> bool:
+    """Verify the booking token"""
+    expected = generate_booking_token(interview_id)
+    return token == expected
+
+
+@api_router.get("/public/interviews/{interview_id}")
+async def get_public_interview(interview_id: str, token: str):
+    """Public endpoint for candidates to view interview details"""
+    
+    if not verify_booking_token(interview_id, token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired booking link"
+        )
+    
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Get related info
+    candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+    job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+    client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+    
+    return {
+        "interview_id": interview["interview_id"],
+        "interview_mode": interview["interview_mode"],
+        "interview_duration": interview["interview_duration"],
+        "time_zone": interview["time_zone"],
+        "interview_status": interview["interview_status"],
+        "proposed_slots": interview.get("proposed_slots", []),
+        "scheduled_start_time": interview.get("scheduled_start_time"),
+        "scheduled_end_time": interview.get("scheduled_end_time"),
+        "meeting_link": interview.get("meeting_link"),
+        "additional_instructions": interview.get("additional_instructions"),
+        "candidate_name": candidate.get("name") if candidate else None,
+        "job_title": job.get("title") if job else None,
+        "company_name": client.get("company_name") if client else None
+    }
+
+
+@api_router.post("/public/interviews/{interview_id}/book")
+async def public_book_slot(interview_id: str, slot_id: str, token: str):
+    """Public endpoint for candidates to book a slot"""
+    
+    if not verify_booking_token(interview_id, token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired booking link"
+        )
+    
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Verify interview is in correct status
+    if interview["interview_status"] != "Awaiting Candidate Confirmation":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Interview is not awaiting confirmation (current status: {interview['interview_status']})"
+        )
+    
+    # Find the selected slot
+    selected_slot = None
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_id:
+            selected_slot = slot
+            break
+    
+    if not selected_slot:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Slot not found"
+        )
+    
+    if not selected_slot.get("is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Slot is no longer available"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Update interview with selected slot
+    update_data = {
+        "selected_slot_id": slot_id,
+        "scheduled_start_time": selected_slot["start_time"],
+        "scheduled_end_time": selected_slot["end_time"],
+        "interview_status": "Confirmed",
+        "candidate_confirmation_timestamp": now,
+        "updated_at": now
+    }
+    
+    # Mark selected slot as unavailable
+    updated_slots = []
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_id:
+            slot["is_available"] = False
+        updated_slots.append(slot)
+    update_data["proposed_slots"] = updated_slots
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": update_data}
+    )
+    
+    # Log audit event (without user context since this is public)
+    await log_audit_event(
+        user_id="candidate",
+        user_email="candidate-booking",
+        user_role="candidate",
+        action_type="INTERVIEW_SLOT_BOOKED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        new_value={
+            "slot_id": slot_id,
+            "start_time": selected_slot["start_time"],
+            "booked_via": "public_link"
+        }
+    )
+    
+    return {"message": "Interview slot confirmed", "interview_id": interview_id}
+
+
+@api_router.get("/interviews/{interview_id}/booking-link")
+async def get_booking_link(
+    interview_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get the booking link for an interview (to share with candidate)"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+    
+    booking_token = generate_booking_token(interview_id)
+    
+    # Get the frontend URL from environment or construct it
+    frontend_url = os.environ.get('FRONTEND_URL', 'https://hire-flow-29.preview.emergentagent.com')
+    booking_link = f"{frontend_url}/book/{interview_id}/{booking_token}"
+    
+    return {
+        "interview_id": interview_id,
+        "booking_link": booking_link,
+        "booking_token": booking_token
+    }
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy"}
