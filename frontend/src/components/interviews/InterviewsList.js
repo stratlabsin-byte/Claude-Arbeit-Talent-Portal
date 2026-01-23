@@ -1,0 +1,259 @@
+import React, { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import axios from 'axios';
+import { Button } from '../ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Badge } from '../ui/badge';
+import { toast } from 'sonner';
+import { 
+  Calendar, 
+  Clock, 
+  Video, 
+  Phone, 
+  MapPin, 
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Send,
+  MoreHorizontal,
+  Eye
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const STATUS_CONFIG = {
+  'Awaiting Candidate Confirmation': { 
+    color: 'bg-amber-100 text-amber-800 border-amber-200',
+    icon: Clock 
+  },
+  'Confirmed': { 
+    color: 'bg-blue-100 text-blue-800 border-blue-200',
+    icon: CheckCircle 
+  },
+  'Scheduled': { 
+    color: 'bg-green-100 text-green-800 border-green-200',
+    icon: Calendar 
+  },
+  'Completed': { 
+    color: 'bg-teal-100 text-teal-800 border-teal-200',
+    icon: CheckCircle 
+  },
+  'No Show': { 
+    color: 'bg-red-100 text-red-800 border-red-200',
+    icon: XCircle 
+  },
+  'Cancelled': { 
+    color: 'bg-gray-100 text-gray-800 border-gray-200',
+    icon: XCircle 
+  }
+};
+
+const MODE_ICONS = {
+  'Video': Video,
+  'Phone': Phone,
+  'Onsite': MapPin
+};
+
+export const InterviewsList = ({ 
+  candidateId, 
+  token, 
+  onViewInterview,
+  compact = false 
+}) => {
+  const [interviews, setInterviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchInterviews();
+  }, [candidateId]);
+
+  const fetchInterviews = async () => {
+    try {
+      const response = await axios.get(
+        `${API}/candidates/${candidateId}/interviews`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setInterviews(response.data);
+    } catch (error) {
+      console.error('Failed to fetch interviews:', error);
+      toast.error('Failed to load interviews');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAction = async (interviewId, action) => {
+    try {
+      let endpoint = '';
+      let successMessage = '';
+
+      switch (action) {
+        case 'send-invite':
+          endpoint = `${API}/interviews/${interviewId}/send-invite`;
+          successMessage = 'Interview invite sent';
+          break;
+        case 'complete':
+          endpoint = `${API}/interviews/${interviewId}/mark-completed`;
+          successMessage = 'Interview marked as completed';
+          break;
+        case 'no-show':
+          endpoint = `${API}/interviews/${interviewId}/mark-no-show`;
+          successMessage = 'Interview marked as no-show';
+          break;
+        case 'cancel':
+          endpoint = `${API}/interviews/${interviewId}/cancel`;
+          successMessage = 'Interview cancelled';
+          break;
+        default:
+          return;
+      }
+
+      await axios.post(endpoint, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      toast.success(successMessage);
+      fetchInterviews();
+    } catch (error) {
+      console.error(`Failed to ${action} interview:`, error);
+      toast.error(error.response?.data?.detail || `Failed to ${action} interview`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (interviews.length === 0) {
+    return (
+      <div className="text-center py-8" data-testid="no-interviews">
+        <Calendar className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+        <p className="text-gray-500">No interviews scheduled</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3" data-testid="interviews-list">
+      {interviews.map((interview) => {
+        const StatusIcon = STATUS_CONFIG[interview.interview_status]?.icon || AlertCircle;
+        const ModeIcon = MODE_ICONS[interview.interview_mode] || Video;
+        const statusConfig = STATUS_CONFIG[interview.interview_status] || STATUS_CONFIG['Awaiting Candidate Confirmation'];
+
+        return (
+          <Card 
+            key={interview.interview_id} 
+            className={`overflow-hidden transition-all hover:shadow-md ${compact ? 'p-2' : ''}`}
+            data-testid={`interview-card-${interview.interview_id}`}
+          >
+            <div className={`flex items-center justify-between ${compact ? 'px-3 py-2' : 'p-4'}`}>
+              <div className="flex items-center gap-4">
+                {/* Mode Icon */}
+                <div className="p-2 bg-blue-50 rounded-lg">
+                  <ModeIcon className="h-5 w-5 text-blue-600" />
+                </div>
+
+                {/* Details */}
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-gray-900">
+                      {interview.interview_mode} Interview
+                    </span>
+                    <Badge className={`border ${statusConfig.color}`}>
+                      <StatusIcon className="h-3 w-3 mr-1" />
+                      {interview.interview_status}
+                    </Badge>
+                  </div>
+                  
+                  {interview.scheduled_start_time ? (
+                    <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
+                      <Calendar className="h-3 w-3" />
+                      {format(new Date(interview.scheduled_start_time), 'EEE, MMM d, yyyy')}
+                      <span className="mx-1">•</span>
+                      <Clock className="h-3 w-3" />
+                      {format(new Date(interview.scheduled_start_time), 'h:mm a')}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-amber-600 flex items-center gap-1 mt-1">
+                      <AlertCircle className="h-3 w-3" />
+                      Awaiting slot selection
+                    </p>
+                  )}
+                  
+                  {!compact && (
+                    <p className="text-xs text-gray-400 mt-1">
+                      Created {format(new Date(interview.created_at), 'MMM d, yyyy')}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center gap-2">
+                {onViewInterview && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onViewInterview(interview)}
+                    data-testid={`view-interview-${interview.interview_id}`}
+                  >
+                    <Eye className="h-4 w-4 mr-1" />
+                    View
+                  </Button>
+                )}
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {interview.interview_status === 'Confirmed' && !interview.invite_sent && (
+                      <DropdownMenuItem onClick={() => handleAction(interview.interview_id, 'send-invite')}>
+                        <Send className="h-4 w-4 mr-2" />
+                        Send Invite
+                      </DropdownMenuItem>
+                    )}
+                    {['Scheduled', 'Confirmed'].includes(interview.interview_status) && (
+                      <>
+                        <DropdownMenuItem onClick={() => handleAction(interview.interview_id, 'complete')}>
+                          <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                          Mark Completed
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleAction(interview.interview_id, 'no-show')}>
+                          <XCircle className="h-4 w-4 mr-2 text-red-600" />
+                          Mark No-Show
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    {!['Completed', 'No Show', 'Cancelled'].includes(interview.interview_status) && (
+                      <DropdownMenuItem 
+                        onClick={() => handleAction(interview.interview_id, 'cancel')}
+                        className="text-red-600"
+                      >
+                        <XCircle className="h-4 w-4 mr-2" />
+                        Cancel Interview
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+};
