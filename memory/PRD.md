@@ -66,18 +66,31 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Soft delete for versions
 
 ### Phase 8: Interview Orchestration ✅ (Completed: Jan 2026)
-- **Interview Creation**: Clients propose multiple time slots
-- **Slot Booking**: Candidates select and confirm a slot
-- **Status Workflow**:
+**Backend:**
+- Interview Creation: Clients propose multiple time slots
+- Slot Booking: Candidates select and confirm a slot
+- Status Workflow:
   - Awaiting Candidate Confirmation
   - Confirmed
   - Scheduled (after invite sent)
   - Completed
   - No Show
   - Cancelled
-- **No-Show Tracking**: Incremental count per candidate
-- **Pipeline Statistics**: Dashboard widget for interview metrics
-- **Audit Logging**: All interview actions logged
+- No-Show Tracking: Incremental count per candidate
+- Pipeline Statistics: Dashboard widget for interview metrics
+- Audit Logging: All interview actions logged
+
+**Frontend - Calendar-Style Scheduler:** ✅
+- Visual calendar for date selection
+- Time slot picker (9 AM - 6 PM in 30-min intervals)
+- Interview mode selector (Video/Phone/Onsite)
+- Duration selector (30min to 2hr)
+- Time zone support
+- Meeting link and instructions fields
+- Proposed slots display (max 5)
+- Interactive slot booking for candidates
+- Interview list with status badges
+- Action dropdown for managing interviews
 
 ---
 
@@ -111,7 +124,7 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `POST /api/candidates/{id}/cv` - Replace CV
 - `GET /api/candidates/{id}/cv/versions` - Get CV versions
 
-### Interviews (NEW)
+### Interviews
 - `POST /api/interviews` - Create interview with proposed slots
 - `GET /api/interviews` - List interviews
 - `GET /api/interviews/{id}` - Get interview details
@@ -152,12 +165,6 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ## Upcoming Tasks (Priority Order)
 
-### P1 - Interview UI
-- [ ] Frontend UI for interview scheduling
-- [ ] Client view to propose interview slots
-- [ ] Candidate-facing booking page
-- [ ] Interview calendar integration
-
 ### P1 - Governance UI Completion
 - [ ] Wire Governance Console to backend APIs
 - [ ] Interactive role management
@@ -169,7 +176,7 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - [ ] Automated no-show detection
 
 ### P2 - Dashboard Enhancements
-- [ ] Interview pipeline widgets
+- [ ] Interview pipeline widgets on Admin/Client dashboards
 - [ ] At-risk interview alerts
 - [ ] Candidate no-show history view
 
@@ -196,8 +203,13 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 │   ├── src/
 │   │   ├── pages/
 │   │   │   ├── JobForm.js      # Enhanced job form
+│   │   │   ├── CandidateDetail.js # With interview section
 │   │   │   └── governance/     # Governance UI shells
 │   │   └── components/
+│   │       └── interviews/     # Interview scheduling components
+│   │           ├── InterviewScheduler.js
+│   │           ├── InterviewsList.js
+│   │           └── InterviewPipelineStats.js
 │   └── package.json
 └── memory/
     └── PRD.md              # This file
