@@ -21,33 +21,29 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ---
 
-## Implemented Features
+## Implemented Features ✅
 
-### Phase 1: Authentication ✅
+### Phase 1: Authentication
 - User registration and login
 - JWT token-based auth
 - Role-based access control
 
-### Phase 2: Client Management ✅
+### Phase 2: Client Management
 - CRUD operations for clients
 - User management per client
 - Default role creation for new clients
 
-### Phase 3: Job Requirements ✅
+### Phase 3: Job Requirements
 - Job CRUD with tenant isolation
-- Enhanced validation:
-  - Experience range (min ≤ max)
-  - CTC range (min ≤ max)
-  - City required for Onsite/Hybrid
-  - Notice period (predefined options: 0, 7, 15, 30, 45, 60, 90 days)
+- Enhanced validation (experience, CTC, city, notice period)
 
-### Phase 4: Candidate Management ✅
+### Phase 4: Candidate Management
 - CV upload with AI parsing
 - AI story generation
 - Candidate CRUD with tenant filtering
-- Status workflow (NEW → PIPELINE → APPROVED/REJECTED)
+- Status workflow
 
-### Phase 5: Client Review Workflow ✅
+### Phase 5: Client Review Workflow
 - Review actions (APPROVE, PIPELINE, REJECT, COMMENT)
 - Review history per candidate
 - PDF export of candidate stories
@@ -58,39 +54,39 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - User-role assignments
 - Access matrix viewer
 - CSV export for governance reports
+- **Fully functional UI** for all governance features
 
-### Phase 7: CV Versioning ✅
-- Replace CV with version history
-- AI re-processing on replacement
-- Version comparison
-- Soft delete for versions
-
-### Phase 8: Interview Orchestration ✅ (Completed: Jan 2026)
+### Phase 7: Interview Orchestration ✅
 **Backend:**
-- Interview Creation: Clients propose multiple time slots
-- Slot Booking: Candidates select and confirm a slot
-- Status Workflow:
-  - Awaiting Candidate Confirmation
-  - Confirmed
-  - Scheduled (after invite sent)
-  - Completed
-  - No Show
-  - Cancelled
-- No-Show Tracking: Incremental count per candidate
-- Pipeline Statistics: Dashboard widget for interview metrics
-- Audit Logging: All interview actions logged
+- Interview Creation with multiple time slots
+- Slot Booking by candidates
+- Status Workflow: Awaiting → Confirmed → Scheduled → Completed/No Show/Cancelled
+- No-Show Tracking
+- Pipeline Statistics
 
-**Frontend - Calendar-Style Scheduler:** ✅
+**Frontend - Calendar Scheduler:**
 - Visual calendar for date selection
-- Time slot picker (9 AM - 6 PM in 30-min intervals)
-- Interview mode selector (Video/Phone/Onsite)
-- Duration selector (30min to 2hr)
-- Time zone support
+- Time slot picker
+- Interview mode/duration/timezone selectors
 - Meeting link and instructions fields
-- Proposed slots display (max 5)
-- Interactive slot booking for candidates
-- Interview list with status badges
-- Action dropdown for managing interviews
+- Interactive slot booking
+
+### Phase 8: Dashboard Enhancements ✅
+- **Admin Dashboard**: Quick stats (Clients, Jobs, Candidates, Interviews) + Interview Pipeline widget
+- **Client Dashboard**: Quick stats + Interview Pipeline widget
+- Pipeline widget shows: Awaiting, Confirmed, Scheduled, Completed, No Shows, Cancelled
+
+### Phase 9: Public Candidate Booking ✅
+- **Public booking page** at `/book/:interviewId/:token`
+- No login required for candidates
+- Shareable booking links with secure tokens
+- Candidates can view interview details and select preferred slot
+- Automatic confirmation on slot selection
+
+### Phase 10: Simplified CV Viewing ✅
+- Direct CV viewing (PDF inline, other formats with Open/Download)
+- Removed resume versioning complexity
+- Supports all file formats (PDF, Word, images, etc.)
 
 ---
 
@@ -106,46 +102,49 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `POST /api/clients` - Create client
 - `GET /api/clients/{id}` - Get client
 - `PUT /api/clients/{id}` - Update client
-- `DELETE /api/clients/{id}` - Delete client (Admin only)
+- `DELETE /api/clients/{id}` - Delete client
 
 ### Jobs
 - `GET /api/jobs` - List jobs
 - `POST /api/jobs` - Create job
 - `GET /api/jobs/{id}` - Get job
 - `PUT /api/jobs/{id}` - Update job
-- `DELETE /api/jobs/{id}` - Delete job (Admin only)
+- `DELETE /api/jobs/{id}` - Delete job
 
 ### Candidates
 - `POST /api/candidates/upload` - Upload CV
-- `GET /api/jobs/{id}/candidates` - List candidates for job
+- `GET /api/jobs/{id}/candidates` - List candidates
 - `GET /api/candidates/{id}` - Get candidate
 - `PUT /api/candidates/{id}` - Update candidate
-- `DELETE /api/candidates/{id}` - Delete candidate (Admin only)
-- `POST /api/candidates/{id}/cv` - Replace CV
-- `GET /api/candidates/{id}/cv/versions` - Get CV versions
+- `DELETE /api/candidates/{id}` - Delete candidate
 
 ### Interviews
-- `POST /api/interviews` - Create interview with proposed slots
+- `POST /api/interviews` - Create interview
 - `GET /api/interviews` - List interviews
-- `GET /api/interviews/{id}` - Get interview details
+- `GET /api/interviews/{id}` - Get interview
 - `PUT /api/interviews/{id}` - Update interview
-- `POST /api/interviews/{id}/book-slot` - Candidate books slot
-- `POST /api/interviews/{id}/send-invite` - Mark invite sent
+- `POST /api/interviews/{id}/book-slot` - Book slot (authenticated)
+- `POST /api/interviews/{id}/send-invite` - Send invite
 - `POST /api/interviews/{id}/mark-completed` - Mark completed
 - `POST /api/interviews/{id}/mark-no-show` - Mark no-show
-- `POST /api/interviews/{id}/cancel` - Cancel interview
+- `POST /api/interviews/{id}/cancel` - Cancel
 - `GET /api/interviews/stats/pipeline` - Pipeline statistics
-- `GET /api/candidates/{id}/interviews` - Candidate's interviews
+- `GET /api/interviews/{id}/booking-link` - Get shareable booking link
+
+### Public Booking (No Auth)
+- `GET /api/public/interviews/{id}?token=xxx` - Get interview details
+- `POST /api/public/interviews/{id}/book?slot_id=xxx&token=xxx` - Book slot
 
 ### Governance
-- `GET /api/governance/roles` - List client roles
+- `GET /api/governance/roles` - List roles
 - `POST /api/governance/roles` - Create role
 - `PUT /api/governance/roles/{id}` - Update role
 - `DELETE /api/governance/roles/{id}` - Delete role
-- `POST /api/governance/user-roles` - Assign role to user
+- `POST /api/governance/user-roles` - Assign role
 - `GET /api/governance/user-roles` - List assignments
-- `GET /api/audit` - Get audit logs
-- `GET /api/governance/access-matrix` - View access matrix
+- `DELETE /api/governance/user-roles/{id}` - Revoke role
+- `GET /api/governance/audit` - Audit logs
+- `GET /api/governance/access-matrix` - Access matrix
 
 ---
 
@@ -155,7 +154,6 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `jobs` - Job requirements
 - `candidates` - Candidate profiles
 - `candidate_reviews` - Review history
-- `candidate_cv_versions` - CV version history
 - `client_roles` - Custom roles per client
 - `user_client_roles` - User-role assignments
 - `audit_logs` - Audit trail
@@ -163,27 +161,26 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ---
 
-## Upcoming Tasks (Priority Order)
+## Completed in This Session (Jan 2026)
+1. ✅ Interview Orchestration Backend (13 endpoints)
+2. ✅ Calendar-style Interview Scheduler UI
+3. ✅ Public Candidate Booking Page with secure tokens
+4. ✅ Dashboard Interview Pipeline Stats widgets
+5. ✅ Simplified CV Viewer (removed versioning)
+6. ✅ Governance Console fully wired to backend
 
-### P1 - Governance UI Completion
-- [ ] Wire Governance Console to backend APIs
-- [ ] Interactive role management
-- [ ] User assignment interface
+---
+
+## Upcoming Tasks
 
 ### P2 - Reminder Engine
 - [ ] Email reminders for upcoming interviews
 - [ ] WhatsApp/SMS integration (Twilio)
 - [ ] Automated no-show detection
 
-### P2 - Dashboard Enhancements
-- [ ] Interview pipeline widgets on Admin/Client dashboards
-- [ ] At-risk interview alerts
-- [ ] Candidate no-show history view
-
 ### P3 - Backend Refactoring
 - [ ] Split `server.py` into domain routers
 - [ ] Separate models into dedicated files
-- [ ] Add more comprehensive error handling
 
 ---
 
@@ -191,28 +188,29 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 ```
 /app/
 ├── backend/
-│   ├── server.py           # Main FastAPI application
-│   ├── interview_models.py # Interview models (reference)
+│   ├── server.py
 │   ├── requirements.txt
-│   ├── uploads/            # Uploaded CVs
 │   └── tests/
 │       ├── test_governance_rbac.py
 │       ├── test_cv_versioning.py
-│       └── test_interviews.py
+│       ├── test_interviews.py
+│       └── test_p1_p2_features.py
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/
-│   │   │   ├── JobForm.js      # Enhanced job form
-│   │   │   ├── CandidateDetail.js # With interview section
-│   │   │   └── governance/     # Governance UI shells
+│   │   │   ├── AdminDashboard.js
+│   │   │   ├── ClientDashboard.js
+│   │   │   ├── CandidateDetail.js
+│   │   │   ├── interviews/
+│   │   │   │   └── CandidateBookingPage.js
+│   │   │   └── governance/
 │   │   └── components/
-│   │       └── interviews/     # Interview scheduling components
+│   │       └── interviews/
 │   │           ├── InterviewScheduler.js
 │   │           ├── InterviewsList.js
 │   │           └── InterviewPipelineStats.js
-│   └── package.json
 └── memory/
-    └── PRD.md              # This file
+    └── PRD.md
 ```
 
 ---
