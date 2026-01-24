@@ -1427,6 +1427,7 @@ async def create_client_user(
 @api_router.post("/jobs", response_model=JobResponse)
 async def create_job(
     job_data: JobCreate,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new job requirement"""
@@ -1489,6 +1490,8 @@ async def create_job(
         "experience_range": job_data.experience_range.model_dump(),
         "salary_range": job_data.salary_range.model_dump() if job_data.salary_range else None,
         "work_model": job_data.work_model,
+        "city": job_data.city,
+        "notice_period_days": job_data.notice_period_days,
         "required_skills": job_data.required_skills,
         "description": job_data.description,
         "status": job_data.status,
@@ -1497,6 +1500,48 @@ async def create_job(
     }
     
     await db.jobs.insert_one(job_doc)
+    
+    # Send notification to recruiters (in background)
+    async def send_job_notifications():
+        try:
+            # Get all recruiters and admins to notify
+            recruiters = await db.users.find(
+                {"role": {"$in": ["admin", "recruiter"]}},
+                {"_id": 0, "email": 1, "name": 1}
+            ).to_list(100)
+            
+            # Generate email content
+            subject, body = get_new_job_email_template(job_doc, client, current_user["email"])
+            
+            # Send email to each recruiter
+            for recruiter in recruiters:
+                result = await send_email(recruiter["email"], subject, body)
+                if result["success"]:
+                    logging.info(f"Job notification email sent to {recruiter['email']}")
+                else:
+                    logging.error(f"Failed to send job notification to {recruiter['email']}: {result.get('error')}")
+            
+            # Create in-app notification
+            notification_doc = {
+                "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+                "type": "NEW_JOB",
+                "title": f"New Job: {job_data.title}",
+                "message": f"{client['company_name']} has submitted a new job requirement for {job_data.title}",
+                "entity_type": "job",
+                "entity_id": job_id,
+                "client_id": client_id,
+                "for_roles": ["admin", "recruiter"],
+                "created_by": current_user["email"],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "read_by": []
+            }
+            await db.notifications.insert_one(notification_doc)
+            
+        except Exception as e:
+            logging.error(f"Error sending job notifications: {str(e)}")
+    
+    # Run notifications in background
+    background_tasks.add_task(send_job_notifications)
     
     return JobResponse(
         job_id=job_id,
