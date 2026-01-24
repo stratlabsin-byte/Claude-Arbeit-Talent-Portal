@@ -39,8 +39,19 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Enhanced validation (experience, CTC, city, notice period)
 
 ### Phase 4: Candidate Management
-- CV upload with AI parsing
-- AI story generation
+- CV upload with AI parsing (PDF, DOCX, TXT support)
+- **Enhanced CV Parsing (Jan 24, 2026):**
+  - Proper PDF text extraction using pdfplumber
+  - DOCX parsing using python-docx
+  - Improved AI prompt for extracting Email, Phone, LinkedIn, Skills
+  - Contact info (email, phone) now reliably extracted
+- AI story generation with accurate fit scoring
+- **Improved Fit Score Calculation:**
+  - Skills match (45% weight) - compares candidate skills to job requirements
+  - Experience match (35% weight) - compares years of experience
+  - Role alignment (20% weight) - compares current role to job title
+  - No longer defaults to 90% - provides realistic assessment
+- **Career Timeline** now populated from actual CV experience data
 - Candidate CRUD with tenant filtering
 - Status workflow
 
