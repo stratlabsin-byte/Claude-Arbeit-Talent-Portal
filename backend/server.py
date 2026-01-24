@@ -2473,25 +2473,22 @@ async def upload_candidate_cv(
     # Save CV file
     cv_url = await save_cv_file(file, candidate_id)
     
-    # Extract text from CV
-    try:
-        # Read file content
-        await file.seek(0)  # Reset file pointer
-        file_content = await file.read()
-        cv_text = file_content.decode('utf-8', errors='ignore')
-    except Exception as e:
-        print(f"Error reading file: {e}")
-        cv_text = f"CV Upload - {file.filename}"
+    # Extract text from CV using proper PDF/DOCX parsing
+    cv_text = await extract_text_from_cv(file)
+    print(f"[DEBUG] Extracted CV text length: {len(cv_text)} chars")
+    print(f"[DEBUG] CV text preview: {cv_text[:500]}")
     
     # Parse CV with AI
     parsed_resume = await parse_cv_with_ai(cv_text)
     
-    # Generate candidate story
+    # Generate candidate story with full parsed data
     candidate_data_for_story = {
         "name": parsed_resume.name,
         "current_role": parsed_resume.current_role,
         "skills": parsed_resume.skills,
-        "experience": parsed_resume.experience
+        "experience": parsed_resume.experience,
+        "education": parsed_resume.education,
+        "summary": parsed_resume.summary
     }
     ai_story = await generate_candidate_story(candidate_data_for_story, job)
     
