@@ -16,6 +16,7 @@ import { JobForm } from './pages/JobForm';
 import { CandidatesList } from './pages/CandidatesList';
 import { CandidateDetail } from './pages/CandidateDetail';
 import { CandidateStoryView } from './pages/CandidateStoryView';
+import { AllCandidates } from './pages/AllCandidates';
 import { Unauthorized } from './pages/Unauthorized';
 import { Toaster } from './components/ui/sonner';
 import { useAuth } from './contexts/AuthContext';
