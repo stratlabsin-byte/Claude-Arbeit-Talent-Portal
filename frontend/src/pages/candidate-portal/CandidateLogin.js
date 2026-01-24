@@ -6,14 +6,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { toast } from 'sonner';
-import { User, Mail, Lock, Phone, Linkedin, Building, Calendar } from 'lucide-react';
+import { User, Mail, Lock, Phone, Linkedin, Building, Calendar, Key, AlertTriangle } from 'lucide-react';
 
 export const CandidateLogin = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login } = useCandidateAuth();
+  const { login, changePassword } = useCandidateAuth();
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [passwordChangeData, setPasswordChangeData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -32,11 +38,45 @@ export const CandidateLogin = () => {
     setLoading(true);
 
     try {
-      await login(formData.email, formData.password);
-      toast.success('Login successful!');
-      navigate(redirectTo);
+      const result = await login(formData.email, formData.password);
+      
+      // Check if password change is required
+      if (result.must_change_password) {
+        setShowPasswordChange(true);
+        setPasswordChangeData(prev => ({ ...prev, currentPassword: formData.password }));
+        toast.info('Please change your password to continue');
+      } else {
+        toast.success('Login successful!');
+        navigate(redirectTo);
+      }
     } catch (error) {
       toast.error(error.message || 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    
+    if (passwordChangeData.newPassword !== passwordChangeData.confirmPassword) {
+      toast.error('New passwords do not match');
+      return;
+    }
+    
+    if (passwordChangeData.newPassword.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+    
+    setLoading(true);
+    
+    try {
+      await changePassword(passwordChangeData.currentPassword, passwordChangeData.newPassword);
+      toast.success('Password changed successfully!');
+      navigate(redirectTo);
+    } catch (error) {
+      toast.error(error.message || 'Failed to change password');
     } finally {
       setLoading(false);
     }
@@ -74,6 +114,80 @@ export const CandidateLogin = () => {
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
+
+  // Password Change Modal
+  if (showPasswordChange) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <Card className="border-0 shadow-2xl">
+            <CardHeader className="text-center pb-2">
+              <div className="mx-auto w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mb-4">
+                <Key className="h-8 w-8 text-amber-600" />
+              </div>
+              <CardTitle className="text-2xl font-bold text-gray-900">Change Your Password</CardTitle>
+              <p className="text-gray-500 mt-2">For security, please set a new password</p>
+            </CardHeader>
+            <CardContent>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-800">First-time login detected</p>
+                    <p className="text-sm text-amber-700 mt-1">You must change your temporary password before accessing the portal.</p>
+                  </div>
+                </div>
+              </div>
+              
+              <form onSubmit={handlePasswordChange} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="newPassword">New Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      id="newPassword"
+                      type="password"
+                      placeholder="Enter new password"
+                      className="pl-10"
+                      value={passwordChangeData.newPassword}
+                      onChange={(e) => setPasswordChangeData(prev => ({ ...prev, newPassword: e.target.value }))}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      placeholder="Confirm new password"
+                      className="pl-10"
+                      value={passwordChangeData.confirmPassword}
+                      onChange={(e) => setPasswordChangeData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                </div>
+                
+                <Button 
+                  type="submit" 
+                  className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+                  disabled={loading}
+                >
+                  {loading ? 'Changing Password...' : 'Set New Password'}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center p-4">
