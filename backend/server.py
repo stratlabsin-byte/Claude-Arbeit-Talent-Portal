@@ -697,6 +697,11 @@ CRITICAL: You MUST extract the following contact information if present:
 - Phone number (look for digits, +, -, formats like +91, (123), etc.)
 - LinkedIn URL (look for linkedin.com/in/)
 
+EXPERIENCE EXTRACTION RULES:
+- DEDUPLICATE: If the same company appears multiple times, MERGE into a single entry with full date range
+- Each company should appear ONLY ONCE in the experience list
+- If candidate had multiple roles at same company, combine them with the full tenure duration
+
 Return ONLY valid JSON with this exact structure:
 
 {
@@ -708,9 +713,9 @@ Return ONLY valid JSON with this exact structure:
   "skills": ["Extract ALL technical skills, tools, technologies, soft skills mentioned"],
   "experience": [
     {
-      "role": "Job title",
-      "company": "Company name",
-      "duration": "Date range (e.g., Jan 2020 - Present)",
+      "role": "Job title (if multiple roles at same company, use most recent)",
+      "company": "Company name - MUST be unique, no duplicates",
+      "duration": "Full date range at company (e.g., Jan 2020 - Present)",
       "achievements": ["Key achievement or responsibility with metrics if available"]
     }
   ],
