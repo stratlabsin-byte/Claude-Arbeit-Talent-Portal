@@ -131,6 +131,31 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Slot selection modal with time options
 - Interview booking confirmation
 
+### Phase 13: Selection Notification System ✅ (Jan 24, 2026)
+**Complete Workflow:**
+1. Client shortlists candidate → Admin clicks "Send Selection Notification"
+2. System creates candidate portal account (if not exists)
+3. Email sent to candidate with:
+   - Congratulations message
+   - Job position and company details
+   - Portal login URL
+   - Email/Username
+   - Temporary password
+   - Instructions to change password on first login
+4. Candidate status auto-updated to SHORTLISTED
+5. First login prompts password change (security)
+
+**Backend Endpoints:**
+- `POST /api/candidates/{id}/send-selection-notification` - Triggers notification
+- `POST /api/candidate-portal/change-password` - Password change for first login
+- `must_change_password` flag on candidate portal users
+
+**Email Template:**
+- Professional HTML email with branded header
+- Credentials box with portal URL, email, temp password
+- Warning about password change requirement
+- Next steps guide (4 steps to interview booking)
+
 ---
 
 ## API Endpoints Summary
