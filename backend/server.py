@@ -1791,7 +1791,7 @@ async def send_selection_notification(
     await db.audit_logs.insert_one({
         "log_id": f"log_{uuid.uuid4().hex[:8]}",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "user_id": current_user["user_id"],
+        "user_id": current_user.get("user_id", current_user["email"]),
         "user_email": current_user["email"],
         "action_type": "SELECTION_NOTIFICATION_SENT",
         "entity_type": "candidate",
