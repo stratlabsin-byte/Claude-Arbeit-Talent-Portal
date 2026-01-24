@@ -3419,35 +3419,21 @@ async def replace_candidate_cv(
     
     cv_url = f"/api/uploads/{filename}"
     
-    # Extract text from CV
-    try:
-        await file.seek(0)
-        file_content = await file.read()
-        
-        # Try PDF parsing first
-        try:
-            from PyPDF2 import PdfReader
-            from io import BytesIO
-            pdf_reader = PdfReader(BytesIO(file_content))
-            cv_text = ""
-            for page in pdf_reader.pages:
-                cv_text += page.extract_text()
-        except:
-            # Fallback to text decode
-            cv_text = file_content.decode('utf-8', errors='ignore')
-    except Exception as e:
-        print(f"Error reading file: {e}")
-        cv_text = f"CV Upload - {file.filename}"
+    # Extract text from CV using proper PDF/DOCX parsing
+    cv_text = await extract_text_from_cv(file)
+    print(f"[DEBUG] Replace CV - Extracted text length: {len(cv_text)} chars")
     
     # Parse CV with AI
     parsed_resume = await parse_cv_with_ai(cv_text)
     
-    # Generate candidate story
+    # Generate candidate story with full parsed data
     candidate_data_for_story = {
         "name": parsed_resume.name or candidate.get("name"),
         "current_role": parsed_resume.current_role or candidate.get("current_role"),
         "skills": parsed_resume.skills or candidate.get("skills", []),
-        "experience": parsed_resume.experience or candidate.get("experience", [])
+        "experience": parsed_resume.experience or candidate.get("experience", []),
+        "education": parsed_resume.education or candidate.get("education", []),
+        "summary": parsed_resume.summary or candidate.get("summary", "")
     }
     ai_story = await generate_candidate_story(candidate_data_for_story, job)
     
