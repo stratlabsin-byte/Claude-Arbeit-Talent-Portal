@@ -148,6 +148,14 @@ function App() {
               }
             />
             <Route
+              path="/candidates"
+              element={
+                <ProtectedRoute>
+                  <AllCandidates />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/jobs/:jobId/candidates"
               element={
                 <ProtectedRoute>
