@@ -264,23 +264,49 @@ export const CandidateDetail = () => {
               </div>
               
               {canEdit && (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-blue-200">Status:</span>
-                  <Select
-                    value={candidate.status}
-                    onValueChange={handleStatusChange}
-                    disabled={updatingStatus}
-                  >
-                    <SelectTrigger className="w-36 bg-white/10 border-white/30 text-white" data-testid="status-select">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NEW">NEW</SelectItem>
-                      <SelectItem value="PIPELINE">PIPELINE</SelectItem>
-                      <SelectItem value="APPROVED">APPROVED</SelectItem>
-                      <SelectItem value="REJECTED">REJECTED</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-blue-200">Status:</span>
+                    <Select
+                      value={candidate.status}
+                      onValueChange={handleStatusChange}
+                      disabled={updatingStatus}
+                    >
+                      <SelectTrigger className="w-36 bg-white/10 border-white/30 text-white" data-testid="status-select">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="NEW">NEW</SelectItem>
+                        <SelectItem value="PIPELINE">PIPELINE</SelectItem>
+                        <SelectItem value="SHORTLISTED">SHORTLISTED</SelectItem>
+                        <SelectItem value="APPROVED">APPROVED</SelectItem>
+                        <SelectItem value="REJECTED">REJECTED</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  {/* Send Selection Notification Button */}
+                  {candidate.email && (
+                    <Button
+                      onClick={handleSendSelectionNotification}
+                      disabled={sendingNotification || candidate.status === 'REJECTED'}
+                      className="bg-green-600 hover:bg-green-700 text-white"
+                      size="sm"
+                      data-testid="send-selection-notification-btn"
+                    >
+                      {sendingNotification ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4 mr-2" />
+                          Send Selection Notification
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
