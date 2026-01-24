@@ -6,6 +6,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import io
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr, ConfigDict, field_validator
 from typing import Optional, Literal, List
@@ -17,6 +18,10 @@ import re
 import json
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 from openai import AsyncOpenAI
+
+# PDF and DOCX parsing
+import pdfplumber
+from docx import Document as DocxDocument
 
 # Import notification service
 from notification_service import (
