@@ -1626,8 +1626,189 @@ async def get_candidate_me(current_candidate: dict = Depends(get_current_candida
         linkedin_url=current_candidate.get("linkedin_url"),
         current_company=current_candidate.get("current_company"),
         experience_years=current_candidate.get("experience_years"),
-        created_at=current_candidate["created_at"]
+        created_at=current_candidate["created_at"],
+        must_change_password=current_candidate.get("must_change_password", False)
     )
+
+
+@api_router.post("/candidate-portal/change-password")
+async def change_candidate_password(
+    password_data: CandidatePasswordChange,
+    current_candidate: dict = Depends(get_current_candidate)
+):
+    """Change password for candidate portal user"""
+    # Verify current password
+    if not bcrypt.checkpw(password_data.current_password.encode('utf-8'), 
+                          current_candidate["password_hash"].encode('utf-8')):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect"
+        )
+    
+    # Validate new password
+    if len(password_data.new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be at least 6 characters"
+        )
+    
+    # Hash new password
+    new_hash = bcrypt.hashpw(password_data.new_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    
+    # Update password and remove must_change_password flag
+    await db.candidate_portal_users.update_one(
+        {"candidate_portal_id": current_candidate["candidate_portal_id"]},
+        {"$set": {"password_hash": new_hash, "must_change_password": False}}
+    )
+    
+    return {"message": "Password changed successfully"}
+
+
+@api_router.post("/candidates/{candidate_id}/send-selection-notification")
+async def send_selection_notification(
+    candidate_id: str,
+    request: SendSelectionNotificationRequest = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Send selection notification to candidate with portal login credentials"""
+    from notification_service import send_email, get_candidate_selection_email_template
+    import secrets
+    
+    # Check permissions - only admin and recruiters can send notifications
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only admins and recruiters can send selection notifications"
+        )
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Get candidate's email - try from candidate record or parsed data
+    candidate_email = candidate.get("email")
+    if not candidate_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Candidate does not have an email address. Please update the candidate's email first."
+        )
+    
+    # Get job details
+    job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    # Get client details
+    client = await db.clients.find_one({"client_id": job["client_id"]}, {"_id": 0})
+    if not client:
+        client = {"company_name": "Unknown Company"}
+    
+    # Check if candidate already has portal account
+    existing_portal_user = await db.candidate_portal_users.find_one({"email": candidate_email})
+    
+    if existing_portal_user:
+        # Reset password for existing user
+        temp_password = secrets.token_urlsafe(8)
+        password_hash = bcrypt.hashpw(temp_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+        
+        await db.candidate_portal_users.update_one(
+            {"email": candidate_email},
+            {"$set": {
+                "password_hash": password_hash,
+                "must_change_password": True
+            }}
+        )
+        
+        candidate_portal_id = existing_portal_user["candidate_portal_id"]
+    else:
+        # Create new portal account
+        temp_password = secrets.token_urlsafe(8)
+        password_hash = bcrypt.hashpw(temp_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+        
+        candidate_portal_id = f"cp_{uuid.uuid4().hex[:12]}"
+        portal_user_doc = {
+            "candidate_portal_id": candidate_portal_id,
+            "email": candidate_email,
+            "name": candidate.get("name", "Candidate"),
+            "phone": candidate.get("phone", ""),
+            "linkedin_url": candidate.get("linkedin", ""),
+            "current_company": candidate.get("current_company", ""),
+            "experience_years": None,
+            "password_hash": password_hash,
+            "must_change_password": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "is_active": True
+        }
+        
+        await db.candidate_portal_users.insert_one(portal_user_doc)
+    
+    # Link candidate record to portal user
+    await db.candidates.update_one(
+        {"candidate_id": candidate_id},
+        {"$set": {"candidate_portal_id": candidate_portal_id}}
+    )
+    
+    # Update candidate status to SHORTLISTED
+    await db.candidates.update_one(
+        {"candidate_id": candidate_id},
+        {"$set": {"status": "SHORTLISTED"}}
+    )
+    
+    # Get portal URL from environment
+    portal_url = os.environ.get("FRONTEND_URL", "https://talent-portal-26.preview.emergentagent.com")
+    
+    # Generate email
+    subject, body = get_candidate_selection_email_template(
+        candidate=candidate,
+        job=job,
+        client=client,
+        login_email=candidate_email,
+        temp_password=temp_password,
+        portal_url=portal_url
+    )
+    
+    # Send email
+    email_result = await send_email(candidate_email, subject, body)
+    
+    # Create in-app notification record
+    await db.notifications.insert_one({
+        "notification_id": f"notif_{uuid.uuid4().hex[:8]}",
+        "user_id": candidate_portal_id,
+        "user_type": "candidate",
+        "type": "SELECTION_NOTIFICATION",
+        "title": "You've been selected!",
+        "message": f"Congratulations! You've been selected for {job.get('title', 'a position')} at {client.get('company_name', 'our client')}",
+        "is_read": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "metadata": {
+            "job_id": job["job_id"],
+            "candidate_id": candidate_id
+        }
+    })
+    
+    # Log audit
+    await db.audit_logs.insert_one({
+        "log_id": f"log_{uuid.uuid4().hex[:8]}",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "user_id": current_user["user_id"],
+        "user_email": current_user["email"],
+        "action_type": "SELECTION_NOTIFICATION_SENT",
+        "entity_type": "candidate",
+        "entity_id": candidate_id,
+        "metadata": {
+            "candidate_email": candidate_email,
+            "job_id": job["job_id"],
+            "email_sent": email_result.get("success", False)
+        }
+    })
+    
+    return {
+        "message": "Selection notification sent successfully",
+        "email_sent": email_result.get("success", False),
+        "candidate_email": candidate_email,
+        "portal_account_created": not existing_portal_user
+    }
 
 
 @api_router.get("/candidate-portal/my-interviews")
