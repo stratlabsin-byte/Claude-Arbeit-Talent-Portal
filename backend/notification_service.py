@@ -86,7 +86,9 @@ async def send_email_gmail(to: str, subject: str, body: str) -> dict:
 
 async def send_email_outlook(to: str, subject: str, body: str) -> dict:
     """Send email via Outlook using Pica API"""
-    if not PICA_SECRET_KEY or not PICA_OUTLOOK_CONNECTION_KEY:
+    creds = get_pica_credentials()
+    
+    if not creds["secret_key"] or not creds["outlook_key"]:
         logger.warning("Outlook credentials not configured")
         return {"success": False, "error": "Outlook credentials not configured"}
     
@@ -95,8 +97,8 @@ async def send_email_outlook(to: str, subject: str, body: str) -> dict:
             response = await client.post(
                 f"{PICA_API_BASE}/me/sendMail",
                 headers={
-                    "x-pica-secret": PICA_SECRET_KEY,
-                    "x-pica-connection-key": PICA_OUTLOOK_CONNECTION_KEY,
+                    "x-pica-secret": creds["secret_key"],
+                    "x-pica-connection-key": creds["outlook_key"],
                     "x-pica-action-id": OUTLOOK_ACTION_ID,
                     "Content-Type": "application/json"
                 },
