@@ -14,6 +14,7 @@ export const CandidateAuthProvider = ({ children }) => {
   const [candidate, setCandidate] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('candidateToken'));
   const [loading, setLoading] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -32,6 +33,7 @@ export const CandidateAuthProvider = ({ children }) => {
       if (response.ok) {
         const data = await response.json();
         setCandidate(data);
+        setMustChangePassword(data.must_change_password || false);
       } else {
         // Token invalid, clear it
         localStorage.removeItem('candidateToken');
@@ -64,6 +66,7 @@ export const CandidateAuthProvider = ({ children }) => {
     localStorage.setItem('candidateToken', data.access_token);
     setToken(data.access_token);
     setCandidate(data.candidate);
+    setMustChangePassword(data.must_change_password || false);
     return data;
   };
 
@@ -82,10 +85,30 @@ export const CandidateAuthProvider = ({ children }) => {
     return await response.json();
   };
 
+  const changePassword = async (currentPassword, newPassword) => {
+    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/candidate-portal/change-password`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Password change failed');
+    }
+
+    setMustChangePassword(false);
+    return await response.json();
+  };
+
   const logout = () => {
     localStorage.removeItem('candidateToken');
     setToken(null);
     setCandidate(null);
+    setMustChangePassword(false);
   };
 
   return (
@@ -93,8 +116,10 @@ export const CandidateAuthProvider = ({ children }) => {
       candidate,
       token,
       loading,
+      mustChangePassword,
       login,
       register,
+      changePassword,
       logout,
       isAuthenticated: !!candidate
     }}>
