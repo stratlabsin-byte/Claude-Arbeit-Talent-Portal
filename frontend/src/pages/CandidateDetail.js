@@ -119,6 +119,40 @@ export const CandidateDetail = () => {
     }
   };
 
+  const handleSendSelectionNotification = async () => {
+    if (!candidate?.email) {
+      toast.error('Candidate does not have an email address. Please update the candidate profile first.');
+      return;
+    }
+    
+    if (!window.confirm(`Send selection notification to ${candidate.name} (${candidate.email})?\n\nThis will:\n- Create a candidate portal account\n- Send login credentials via email\n- Update status to SHORTLISTED`)) {
+      return;
+    }
+    
+    setSendingNotification(true);
+    try {
+      const response = await axios.post(
+        `${API}/candidates/${candidateId}/send-selection-notification`,
+        { candidate_id: candidateId },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      
+      if (response.data.email_sent) {
+        toast.success(`Selection notification sent to ${candidate.email}!`);
+      } else {
+        toast.warning('Notification created but email delivery may have failed. Check the candidate\'s email.');
+      }
+      
+      // Refresh candidate data
+      fetchCandidateDetails();
+    } catch (error) {
+      console.error('Failed to send notification:', error);
+      toast.error(error.response?.data?.detail || 'Failed to send selection notification');
+    } finally {
+      setSendingNotification(false);
+    }
+  };
+
   const toggleSection = (section) => {
     setExpandedSections(prev => ({
       ...prev,
