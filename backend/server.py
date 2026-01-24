@@ -783,7 +783,7 @@ Parse the resume and return ONLY valid JSON."""
         )
 
 async def generate_candidate_story(candidate_data: dict, job_data: dict) -> CandidateStory:
-    """Generate AI candidate story using RecruitAssist AI"""
+    """Generate AI candidate story using RecruitAssist AI with accurate scoring"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
         # Return fallback story if no LLM key
@@ -792,129 +792,129 @@ async def generate_candidate_story(candidate_data: dict, job_data: dict) -> Cand
             summary="AI story generation unavailable - LLM key not configured",
             timeline=[],
             skills=candidate_data.get('skills', []),
-            fit_score=75,
+            fit_score=50,
             highlights=["Manual review recommended"]
         )
     
     try:
-        # RecruitAssist AI System Prompt for Story Generation
-        system_prompt = """Generate a professional candidate story in JSON format.
+        # Enhanced RecruitAssist AI System Prompt for Story Generation
+        system_prompt = """You are an expert recruiter analyzing candidate-job fit. Generate a detailed candidate story.
 
-Required components:
+CRITICAL INSTRUCTIONS FOR FIT_SCORE:
+- Calculate fit_score OBJECTIVELY based on actual match between candidate and job
+- DO NOT default to 85-90%. Be realistic and precise.
+- Score breakdown:
+  * Skills Match (45 points max): Count matching skills / required skills * 45
+  * Experience Match (35 points max): Compare years of experience to requirements
+  * Role Alignment (20 points max): How relevant is current role to job title
+- A score of 70+ = Strong match
+- A score of 50-69 = Moderate match
+- A score below 50 = Weak match
 
-1) HEADLINE: One compelling sentence (max 18 words) describing the candidate's value
-2) SUMMARY: 3-5 sentences highlighting experience, expertise, and achievements
-3) TIMELINE: Career history with roles, companies, years, and key achievements
-4) SKILLS: 8-12 most relevant technical and professional skills
-5) HIGHLIGHTS: 3-5 measurable achievements or impact statements
-6) FIT_SCORE: Calculate based on:
-   - Skills match to job requirements (45% weight)
-   - Experience level match (35% weight)  
-   - Role alignment (20% weight)
-   Return integer 0-100
+TIMELINE INSTRUCTIONS:
+- Extract EVERY job position from the candidate's experience
+- Use actual dates/years from the CV
+- Include actual achievements mentioned, not generic ones
 
-Return ONLY this JSON structure (no markdown, no explanations):
+Return ONLY this JSON structure:
 
 {
-  "headline": "Compelling value proposition about candidate",
-  "summary": "Professional narrative highlighting strengths",
+  "headline": "One compelling sentence about the candidate's unique value",
+  "summary": "3-4 sentences narrative of their career journey and expertise",
   "timeline": [
-    {"year": "2020-Present", "title": "Job Title", "company": "Company Name", "achievement": "Key accomplishment"}
+    {"year": "2022-Present", "title": "Actual Job Title from CV", "company": "Actual Company from CV", "achievement": "Actual achievement from CV"}
   ],
-  "skills": ["Skill1", "Skill2", "Skill3"],
+  "skills": ["List top 10-15 relevant skills from the CV"],
   "highlights": [
-    "Quantified achievement with impact",
-    "Leadership or technical accomplishment",
-    "Process improvement or innovation"
+    "Actual quantified achievement from CV",
+    "Specific accomplishment mentioned",
+    "Leadership or impact statement from CV"
   ],
-  "fit_score": 85
+  "fit_score": 65
 }
 
-Extract real data from the resume. Do not invent achievements. If metrics are provided, include them."""
+BE ACCURATE. Use only information from the candidate data. Do not invent details."""
 
-        # Extract only essential data to avoid token limit
+        # Build comprehensive candidate data
+        experience_list = candidate_data.get('experience', [])
         essential_candidate_data = {
             "name": candidate_data.get('name', ''),
             "current_role": candidate_data.get('current_role', ''),
-            "skills": candidate_data.get('skills', [])[:20],  # Limit to 20 skills
+            "skills": candidate_data.get('skills', []),
+            "summary": candidate_data.get('summary', ''),
             "experience": [
                 {
                     "role": exp.get('role', ''),
                     "company": exp.get('company', ''),
                     "duration": exp.get('duration', ''),
-                    "achievements": exp.get('achievements', [])[:3]  # Limit achievements
+                    "achievements": exp.get('achievements', [])
                 }
-                for exp in candidate_data.get('experience', [])[:5]  # Limit to 5 positions
+                for exp in experience_list[:7]
             ],
-            "education": candidate_data.get('education', [])[:3],
-            "summary": candidate_data.get('summary', '')[:500]  # Limit summary length
+            "education": candidate_data.get('education', [])[:5]
         }
         
-        prompt = f'''Generate a candidate story for this job match.
+        # Get job requirements
+        job_skills = job_data.get('required_skills', [])
+        exp_range = job_data.get('experience_range', {})
+        
+        prompt = f'''Analyze this candidate for job fit and generate a story.
 
 CANDIDATE DATA:
 {json.dumps(essential_candidate_data, indent=2)}
 
-JOB DESCRIPTION:
-Title: {job_data.get('title', 'Position')}
-Description: {job_data.get('description', '')[:1000]}
-Required Skills: {', '.join(job_data.get('required_skills', [])[:15])}
-Experience: {job_data.get('experience_range', {}).get('min_years', 0)}-{job_data.get('experience_range', {}).get('max_years', 10)} years
+JOB REQUIREMENTS:
+- Title: {job_data.get('title', 'Position')}
+- Description: {job_data.get('description', '')[:1500]}
+- Required Skills: {', '.join(job_skills) if job_skills else 'Not specified'}
+- Experience Required: {exp_range.get('min_years', 0)}-{exp_range.get('max_years', 10)} years
+- Work Model: {job_data.get('work_model', 'Not specified')}
 
-Generate the story. Return ONLY valid JSON.'''
+CALCULATE FIT_SCORE ACCURATELY:
+1. Count how many of these job skills the candidate has: {job_skills}
+2. Compare candidate experience level to required: {exp_range.get('min_years', 0)}-{exp_range.get('max_years', 10)} years
+3. Check if candidate's role "{candidate_data.get('current_role', '')}" aligns with "{job_data.get('title', '')}"
+
+Generate the candidate story with ACCURATE timeline and fit_score. Return ONLY valid JSON.'''
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
-        print(f"[DEBUG] AI Story Response: {response[:800]}")
+        print(f"[DEBUG] AI Story Response: {response[:1000]}")
         
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             story_data = json.loads(json_match.group())
-            print(f"[DEBUG] Parsed story data: {story_data}")
+            print(f"[DEBUG] Story fit_score from AI: {story_data.get('fit_score')}")
+            print(f"[DEBUG] Timeline entries: {len(story_data.get('timeline', []))}")
             
-            # Only apply defaults if values are truly missing (not just zero)
-            if story_data.get('fit_score') is None or story_data.get('fit_score') == 0:
-                # Calculate fit score if AI didn't provide one
-                print("[DEBUG] Calculating fallback fit score...")
-                
-                candidate_skills = set([s.lower().strip() for s in candidate_data.get('skills', [])])
-                job_skills = set([s.lower().strip() for s in job_data.get('required_skills', [])])
-                
-                # Skills Match (45% weight)
-                if job_skills:
-                    skills_match_score = (len(candidate_skills & job_skills) / len(job_skills)) * 45
-                else:
-                    skills_match_score = 20  # Base score if no job skills specified
-                
-                # Experience Match (35% weight)
-                candidate_years = len(candidate_data.get('experience', [])) * 2  # Rough estimate
-                required_years = job_data.get('experience_range', {}).get('min_years', 2)
-                if candidate_years >= required_years:
-                    exp_match_score = 35
-                else:
-                    exp_match_score = (candidate_years / required_years) * 35
-                
-                # Role Alignment (20% weight)
-                candidate_role = candidate_data.get('current_role', '').lower()
-                job_title = job_data.get('title', '').lower()
-                role_match_score = 15 if any(word in candidate_role for word in job_title.split()) else 10
-                
-                total_score = int(skills_match_score + exp_match_score + role_match_score)
-                story_data['fit_score'] = min(max(total_score, 30), 100)  # Between 30-100
-                
-                print(f"[DEBUG] Calculated fit score: {story_data['fit_score']}% (Skills: {skills_match_score:.1f}, Exp: {exp_match_score:.1f}, Role: {role_match_score})")
+            # Validate fit_score - only override if clearly wrong
+            ai_fit_score = story_data.get('fit_score')
+            if ai_fit_score is None or ai_fit_score == 0:
+                # Calculate our own fit score
+                print("[DEBUG] AI didn't provide fit_score, calculating...")
+                story_data['fit_score'] = calculate_fit_score(candidate_data, job_data)
             
+            # Ensure all fields have values
             if not story_data.get('headline'):
-                story_data['headline'] = f"Candidate for {job_data.get('title', 'Position')}"
+                story_data['headline'] = f"{candidate_data.get('name', 'Candidate')} - {candidate_data.get('current_role', 'Professional')}"
             if not story_data.get('summary'):
-                story_data['summary'] = "Professional candidate profile"
+                story_data['summary'] = candidate_data.get('summary', 'Professional candidate profile')
             if not story_data.get('highlights'):
                 story_data['highlights'] = []
             if not story_data.get('timeline'):
-                story_data['timeline'] = []
+                # Build timeline from experience if AI didn't provide it
+                story_data['timeline'] = [
+                    {
+                        "year": exp.get('duration', ''),
+                        "title": exp.get('role', ''),
+                        "company": exp.get('company', ''),
+                        "achievement": exp.get('achievements', [''])[0] if exp.get('achievements') else ''
+                    }
+                    for exp in candidate_data.get('experience', [])[:5]
+                ]
             if not story_data.get('skills'):
-                story_data['skills'] = candidate_data.get('skills', [])[:10]
+                story_data['skills'] = candidate_data.get('skills', [])[:15]
                 
             return CandidateStory(**story_data)
         else:
@@ -923,15 +923,124 @@ Generate the story. Return ONLY valid JSON.'''
         print(f"[ERROR] AI story generation error: {e}")
         import traceback
         print(f"[ERROR] Traceback: {traceback.format_exc()}")
-        # Return default story if generation fails
+        # Return calculated story if AI fails
+        fit_score = calculate_fit_score(candidate_data, job_data)
         return CandidateStory(
-            headline=f"Candidate for {job_data.get('title', 'Position')}",
-            summary="AI story generation failed - manual review recommended",
-            timeline=[],
-            skills=candidate_data.get('skills', []),
-            fit_score=75,
-            highlights=["Manual review recommended"]
+            headline=f"{candidate_data.get('name', 'Candidate')} for {job_data.get('title', 'Position')}",
+            summary=candidate_data.get('summary', 'Professional candidate - AI story generation failed'),
+            timeline=[
+                {
+                    "year": exp.get('duration', ''),
+                    "title": exp.get('role', ''),
+                    "company": exp.get('company', ''),
+                    "achievement": exp.get('achievements', [''])[0] if exp.get('achievements') else ''
+                }
+                for exp in candidate_data.get('experience', [])[:5]
+            ],
+            skills=candidate_data.get('skills', [])[:15],
+            fit_score=fit_score,
+            highlights=["Review candidate profile for details"]
         )
+
+
+def calculate_fit_score(candidate_data: dict, job_data: dict) -> int:
+    """Calculate fit score based on skills, experience, and role alignment"""
+    
+    # Skills Match (45% weight)
+    candidate_skills = set([s.lower().strip() for s in candidate_data.get('skills', [])])
+    job_skills = set([s.lower().strip() for s in job_data.get('required_skills', [])])
+    
+    if job_skills:
+        # Direct match
+        direct_matches = len(candidate_skills & job_skills)
+        # Partial match (check if job skill is substring of candidate skill or vice versa)
+        partial_matches = 0
+        for js in job_skills:
+            if js not in candidate_skills:
+                for cs in candidate_skills:
+                    if js in cs or cs in js:
+                        partial_matches += 0.5
+                        break
+        total_matches = direct_matches + partial_matches
+        skills_match_score = min((total_matches / len(job_skills)) * 45, 45)
+    else:
+        skills_match_score = 22  # Base score if no job skills specified
+    
+    # Experience Match (35% weight)
+    experience_list = candidate_data.get('experience', [])
+    candidate_years = len(experience_list) * 2  # Rough estimate: 2 years per position
+    
+    # Try to extract actual years from duration strings
+    total_months = 0
+    for exp in experience_list:
+        duration = exp.get('duration', '').lower()
+        if 'present' in duration or 'current' in duration:
+            total_months += 24  # Assume 2 years if current
+        elif '-' in duration:
+            try:
+                parts = duration.split('-')
+                if len(parts) == 2:
+                    # Try to parse years
+                    import re
+                    years = re.findall(r'20\d{2}|19\d{2}', duration)
+                    if len(years) >= 2:
+                        total_months += (int(years[1]) - int(years[0])) * 12
+                    else:
+                        total_months += 24
+            except:
+                total_months += 24
+        else:
+            total_months += 24
+    
+    candidate_years = max(candidate_years, total_months // 12)
+    
+    exp_range = job_data.get('experience_range', {})
+    min_years = exp_range.get('min_years', 0)
+    max_years = exp_range.get('max_years', 15)
+    
+    if min_years <= candidate_years <= max_years:
+        exp_match_score = 35
+    elif candidate_years > max_years:
+        exp_match_score = 30  # Overqualified but still good
+    elif candidate_years >= min_years * 0.7:
+        exp_match_score = 25  # Close enough
+    else:
+        exp_match_score = max((candidate_years / min_years) * 35, 10) if min_years > 0 else 20
+    
+    # Role Alignment (20% weight)
+    candidate_role = candidate_data.get('current_role', '').lower()
+    job_title = job_data.get('title', '').lower()
+    
+    # Check for keyword matches
+    job_keywords = set(job_title.replace('-', ' ').replace('/', ' ').split())
+    role_keywords = set(candidate_role.replace('-', ' ').replace('/', ' ').split())
+    
+    common_keywords = job_keywords & role_keywords
+    if common_keywords:
+        role_match_score = min(len(common_keywords) * 5 + 10, 20)
+    else:
+        # Check for related terms
+        related_terms = {
+            'developer': ['engineer', 'programmer', 'coder'],
+            'engineer': ['developer', 'architect', 'designer'],
+            'manager': ['lead', 'head', 'director', 'supervisor'],
+            'analyst': ['consultant', 'specialist', 'advisor'],
+            'designer': ['ux', 'ui', 'creative', 'artist']
+        }
+        role_match_score = 8
+        for key, synonyms in related_terms.items():
+            if key in job_title:
+                for syn in synonyms:
+                    if syn in candidate_role:
+                        role_match_score = 15
+                        break
+    
+    total_score = int(skills_match_score + exp_match_score + role_match_score)
+    final_score = min(max(total_score, 20), 100)
+    
+    print(f"[DEBUG] Fit Score Calculation: Skills={skills_match_score:.1f}, Exp={exp_match_score:.1f}, Role={role_match_score} = {final_score}%")
+    
+    return final_score
 
 def create_access_token(data: dict) -> str:
     """Create a JWT access token"""
