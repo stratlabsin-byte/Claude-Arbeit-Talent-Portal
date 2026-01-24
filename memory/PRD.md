@@ -232,6 +232,10 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - [ ] Split `server.py` into domain routers
 - [ ] Separate models into dedicated files
 
+### P2 - Cleanup
+- [ ] Deprecate public booking page after candidate portal is fully adopted
+- [ ] Remove old `/book/:interviewId/:bookingToken` route
+
 ---
 
 ## File Structure
@@ -239,11 +243,13 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 /app/
 ├── backend/
 │   ├── server.py
+│   ├── notification_service.py
 │   ├── requirements.txt
 │   └── tests/
 │       ├── test_governance_rbac.py
 │       ├── test_cv_versioning.py
 │       ├── test_interviews.py
+│       ├── test_candidate_portal.py
 │       └── test_p1_p2_features.py
 ├── frontend/
 │   ├── src/
@@ -251,14 +257,22 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 │   │   │   ├── AdminDashboard.js
 │   │   │   ├── ClientDashboard.js
 │   │   │   ├── CandidateDetail.js
+│   │   │   ├── candidate-portal/
+│   │   │   │   ├── CandidateLogin.js
+│   │   │   │   └── CandidateDashboard.js
 │   │   │   ├── interviews/
-│   │   │   │   └── CandidateBookingPage.js
+│   │   │   │   └── CandidateBookingPage.js (deprecated)
 │   │   │   └── governance/
+│   │   ├── contexts/
+│   │   │   ├── AuthContext.js
+│   │   │   └── CandidateAuthContext.js
 │   │   └── components/
-│   │       └── interviews/
-│   │           ├── InterviewScheduler.js
-│   │           ├── InterviewsList.js
-│   │           └── InterviewPipelineStats.js
+│   │       ├── interviews/
+│   │       │   ├── InterviewScheduler.js
+│   │       │   ├── InterviewsList.js
+│   │       │   └── InterviewPipelineStats.js
+│   │       └── notifications/
+│   │           └── NotificationBell.js
 └── memory/
     └── PRD.md
 ```
