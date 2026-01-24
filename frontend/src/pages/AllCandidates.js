@@ -236,12 +236,13 @@ export const AllCandidates = () => {
                     </div>
                   </div>
 
-                  {/* Job Badge */}
-                  <div className="mb-3">
-                    <Badge className="bg-blue-100 text-blue-800 text-xs">
-                      <Briefcase className="h-3 w-3 mr-1" />
-                      {candidate.job_title}
-                    </Badge>
+                  {/* Job Position */}
+                  <div className="mb-3 p-2 bg-blue-50 rounded-lg">
+                    <p className="text-xs text-gray-500 mb-1">Applied for:</p>
+                    <p className="text-sm font-semibold text-blue-800 flex items-center">
+                      <Briefcase className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
+                      {candidate.job_title || 'Unknown Position'}
+                    </p>
                   </div>
 
                   {/* Status */}
