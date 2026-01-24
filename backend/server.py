@@ -1559,6 +1559,8 @@ async def login_candidate_portal(login_data: CandidatePortalLogin):
     
     token = jwt.encode(token_data, JWT_SECRET, algorithm="HS256")
     
+    must_change = candidate.get("must_change_password", False)
+    
     return CandidatePortalTokenResponse(
         access_token=token,
         token_type="bearer",
@@ -1570,8 +1572,10 @@ async def login_candidate_portal(login_data: CandidatePortalLogin):
             linkedin_url=candidate.get("linkedin_url"),
             current_company=candidate.get("current_company"),
             experience_years=candidate.get("experience_years"),
-            created_at=candidate["created_at"]
-        )
+            created_at=candidate["created_at"],
+            must_change_password=must_change
+        ),
+        must_change_password=must_change
     )
 
 
