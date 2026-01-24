@@ -209,17 +209,26 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 4. ✅ Dashboard Interview Pipeline Stats widgets
 5. ✅ Simplified CV Viewer (removed versioning)
 6. ✅ Governance Console fully wired to backend
+7. ✅ Notification System (Email via Pica/Gmail + In-app notifications)
+8. ✅ **Candidate Portal** - Full registration, login, dashboard with interview booking
 
 ---
 
 ## Upcoming Tasks
 
-### P2 - Reminder Engine
+### P0 - Complete Notification System
+- [ ] Trigger notifications on candidate status change (Shortlisted/Not Shortlisted/Maybe)
+- [ ] Trigger notifications when interview is booked (to recruiter, client, candidate)
+
+### P1 - Reminder Engine
 - [ ] Email reminders for upcoming interviews
-- [ ] WhatsApp/SMS integration (Twilio)
+- [ ] WhatsApp/SMS integration (Twilio via Pica API)
 - [ ] Automated no-show detection
 
-### P3 - Backend Refactoring
+### P1 - Status Terminology Update
+- [ ] Refactor candidate status to: Shortlisted, Not Shortlisted, Maybe (from APPROVED/REJECTED)
+
+### P2 - Backend Refactoring
 - [ ] Split `server.py` into domain routers
 - [ ] Separate models into dedicated files
 
