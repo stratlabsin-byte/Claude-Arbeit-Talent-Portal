@@ -915,10 +915,16 @@ async def get_user_permissions(user: dict, client_id: Optional[str] = None) -> P
     }).to_list(100)
     
     if not role_assignments:
-        # No roles assigned, return minimal read-only permissions
+        # No roles assigned, give client users basic operational permissions
         return PermissionSet(
             can_view_jobs=True,
+            can_create_jobs=True,
+            can_edit_jobs=True,
             can_view_candidates=True,
+            can_create_candidates=True,
+            can_edit_candidates=True,
+            can_update_candidate_status=True,
+            can_upload_cv=True,
             can_view_redacted_cv=True
         )
     
