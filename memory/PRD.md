@@ -15,9 +15,10 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 3. **Client User** - Can only view/manage their own client's data
 
 ## Test Credentials
-- Admin: `admin@arbeit.com` / `admin123`
+- Admin: `connect@arbeit.co.in` / `admin123`
 - Recruiter: `recruiter@arbeit.com` / `recruiter123`
 - Client User: `client@acme.com` / `client123`
+- **Candidate Portal**: `test.candidate@example.com` / `test123`
 
 ---
 
