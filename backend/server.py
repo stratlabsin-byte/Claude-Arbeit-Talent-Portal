@@ -85,6 +85,42 @@ class UserInDB(BaseModel):
     password_hash: str
     created_at: str
 
+
+# ============ CANDIDATE PORTAL MODELS ============
+
+class CandidatePortalRegister(BaseModel):
+    """Candidate registration for the portal"""
+    email: EmailStr
+    password: str
+    name: str
+    phone: str
+    linkedin_url: Optional[str] = None
+    current_company: Optional[str] = None
+    experience_years: Optional[int] = None
+
+class CandidatePortalLogin(BaseModel):
+    """Candidate login"""
+    email: EmailStr
+    password: str
+
+class CandidatePortalResponse(BaseModel):
+    """Candidate portal user response"""
+    candidate_portal_id: str
+    email: str
+    name: str
+    phone: str
+    linkedin_url: Optional[str] = None
+    current_company: Optional[str] = None
+    experience_years: Optional[int] = None
+    created_at: str
+
+class CandidatePortalTokenResponse(BaseModel):
+    """Token response for candidate login"""
+    access_token: str
+    token_type: str
+    candidate: CandidatePortalResponse
+
+
 # Phase 2: Client Management Models
 class ClientCreate(BaseModel):
     company_name: str
