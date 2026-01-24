@@ -4570,6 +4570,125 @@ async def get_booking_link(
     }
 
 
+# ============ NOTIFICATION ENDPOINTS ============
+
+class NotificationResponse(BaseModel):
+    notification_id: str
+    type: str
+    title: str
+    message: str
+    entity_type: Optional[str] = None
+    entity_id: Optional[str] = None
+    client_id: Optional[str] = None
+    created_at: str
+    created_by: str
+    is_read: bool = False
+
+
+@api_router.get("/notifications", response_model=List[NotificationResponse])
+async def get_notifications(
+    unread_only: bool = False,
+    limit: int = 50,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get notifications for the current user"""
+    query = {
+        "$or": [
+            {"for_roles": current_user["role"]},
+            {"for_users": current_user["email"]}
+        ]
+    }
+    
+    # For client users, also filter by client_id
+    if current_user["role"] == "client_user":
+        query["$or"].append({"client_id": current_user.get("client_id")})
+    
+    notifications = await db.notifications.find(
+        query,
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    result = []
+    for notif in notifications:
+        is_read = current_user["email"] in notif.get("read_by", [])
+        if unread_only and is_read:
+            continue
+        result.append(NotificationResponse(
+            notification_id=notif["notification_id"],
+            type=notif["type"],
+            title=notif["title"],
+            message=notif["message"],
+            entity_type=notif.get("entity_type"),
+            entity_id=notif.get("entity_id"),
+            client_id=notif.get("client_id"),
+            created_at=notif["created_at"],
+            created_by=notif["created_by"],
+            is_read=is_read
+        ))
+    
+    return result
+
+
+@api_router.get("/notifications/unread-count")
+async def get_unread_notification_count(
+    current_user: dict = Depends(get_current_user)
+):
+    """Get count of unread notifications"""
+    query = {
+        "$or": [
+            {"for_roles": current_user["role"]},
+            {"for_users": current_user["email"]}
+        ],
+        "read_by": {"$ne": current_user["email"]}
+    }
+    
+    if current_user["role"] == "client_user":
+        query["$or"].append({"client_id": current_user.get("client_id")})
+    
+    count = await db.notifications.count_documents(query)
+    return {"unread_count": count}
+
+
+@api_router.post("/notifications/{notification_id}/mark-read")
+async def mark_notification_read(
+    notification_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark a notification as read"""
+    result = await db.notifications.update_one(
+        {"notification_id": notification_id},
+        {"$addToSet": {"read_by": current_user["email"]}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notification not found"
+        )
+    
+    return {"message": "Notification marked as read"}
+
+
+@api_router.post("/notifications/mark-all-read")
+async def mark_all_notifications_read(
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark all notifications as read for the current user"""
+    query = {
+        "$or": [
+            {"for_roles": current_user["role"]},
+            {"for_users": current_user["email"]}
+        ]
+    }
+    
+    result = await db.notifications.update_many(
+        query,
+        {"$addToSet": {"read_by": current_user["email"]}}
+    )
+    
+    return {"message": f"Marked {result.modified_count} notifications as read"}
+
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy"}
