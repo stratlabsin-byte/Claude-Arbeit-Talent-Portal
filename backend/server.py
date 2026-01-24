@@ -815,9 +815,11 @@ CRITICAL INSTRUCTIONS FOR FIT_SCORE:
 - A score below 50 = Weak match
 
 TIMELINE INSTRUCTIONS:
-- Extract EVERY job position from the candidate's experience
+- Extract EVERY UNIQUE job position from the candidate's experience
+- DEDUPLICATE: If a candidate had multiple roles at the same company, merge them or list as one entry with date range
 - Use actual dates/years from the CV
 - Include actual achievements mentioned, not generic ones
+- Each company should appear ONLY ONCE in timeline (use the full date range if multiple roles)
 
 Return ONLY this JSON structure:
 
