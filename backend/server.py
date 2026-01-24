@@ -674,7 +674,7 @@ async def call_openai_directly(system_prompt: str, user_prompt: str, api_key: st
         raise Exception(f"OpenAI API call failed: {str(e)}")
 
 async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedResume:
-    """Parse CV using RecruitAssist AI with data priority and repair logic"""
+    """Parse CV using RecruitAssist AI with enhanced extraction"""
     llm_key = os.environ.get('EMERGENT_LLM_KEY')
     if not llm_key:
         # Return fallback data if no LLM key
@@ -686,55 +686,94 @@ async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedRe
         )
     
     try:
-        # RecruitAssist AI System Prompt
-        system_prompt = """Extract resume information and return it as JSON.
+        # Enhanced RecruitAssist AI System Prompt
+        system_prompt = """You are an expert CV/Resume parser. Extract ALL information from the resume text.
 
-Return ONLY valid JSON with this exact structure (use empty string "" for missing text fields, empty array [] for lists):
+CRITICAL: You MUST extract the following contact information if present:
+- Email address (look for @ symbol, common formats like name@domain.com)
+- Phone number (look for digits, +, -, formats like +91, (123), etc.)
+- LinkedIn URL (look for linkedin.com/in/)
+
+Return ONLY valid JSON with this exact structure:
 
 {
-  "name": "full name from resume",
-  "current_role": "current or most recent job title",
-  "email": "email address if found",
-  "phone": "phone number if found",
-  "linkedin": "LinkedIn URL if found",
-  "skills": ["skill1", "skill2", "skill3"],
-  "experience": [{"role": "job title", "company": "company name", "duration": "dates", "achievements": ["achievement1"]}],
-  "education": [{"degree": "degree name", "institution": "school name", "year": "graduation year"}],
-  "summary": "brief professional summary (2-3 sentences)"
+  "name": "FULL NAME - extract the candidate's complete name",
+  "current_role": "Most recent job title/designation",
+  "email": "Email address - MUST extract if present in text",
+  "phone": "Phone number with country code if available",
+  "linkedin": "Full LinkedIn URL if present",
+  "skills": ["Extract ALL technical skills, tools, technologies, soft skills mentioned"],
+  "experience": [
+    {
+      "role": "Job title",
+      "company": "Company name",
+      "duration": "Date range (e.g., Jan 2020 - Present)",
+      "achievements": ["Key achievement or responsibility with metrics if available"]
+    }
+  ],
+  "education": [
+    {
+      "degree": "Degree name (e.g., B.Tech, MBA, M.Sc)",
+      "institution": "University/College name",
+      "year": "Graduation year or date range"
+    }
+  ],
+  "summary": "Write a compelling 2-3 sentence professional summary based on the resume"
 }
 
-IMPORTANT: 
-- Extract ALL skills mentioned in the resume
-- Do NOT use null - use empty string "" or empty array []
-- Return ONLY the JSON, no explanations"""
+RULES:
+1. Extract ALL skills - technical, tools, frameworks, languages, soft skills
+2. Phone numbers: Include country code, remove spaces/dashes for consistency
+3. Email: Look carefully in header area and contact sections
+4. Experience: List ALL positions, most recent first
+5. Use empty string "" for missing text fields, empty array [] for missing lists
+6. DO NOT use null values
+7. Return ONLY the JSON, no markdown, no explanations"""
 
-        # Build prompt with existing data context
-        prompt = f"RESUME TEXT:\n{cv_text[:2000]}\n\n"
-        if existing_data:
-            prompt += f"EXISTING STORED DATA:\n{json.dumps(existing_data, indent=2)}\n\n"
-        prompt += "Parse or repair the resume data. Return ONLY valid JSON."
+        # Use more CV text for better extraction (increased from 2000 to 4000 chars)
+        cv_text_to_use = cv_text[:4000] if len(cv_text) > 4000 else cv_text
         
-        print(f"[DEBUG] Sending prompt with resume length: {len(cv_text)} chars")
+        prompt = f"""Extract ALL information from this resume. Pay special attention to contact details (email, phone).
+
+RESUME TEXT:
+---
+{cv_text_to_use}
+---
+
+Parse the resume and return ONLY valid JSON."""
+        
+        print(f"[DEBUG] Parsing CV with {len(cv_text)} chars")
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
-        print(f"[DEBUG] AI Response for parsing: {response[:500]}")
+        print(f"[DEBUG] AI Response for parsing: {response[:800]}")
         
         # Extract JSON from response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             parsed_data = json.loads(json_match.group())
-            print(f"[DEBUG] Parsed data: {parsed_data}")
+            print(f"[DEBUG] Parsed data keys: {list(parsed_data.keys())}")
+            print(f"[DEBUG] Email: {parsed_data.get('email')}, Phone: {parsed_data.get('phone')}")
+            print(f"[DEBUG] Skills count: {len(parsed_data.get('skills', []))}")
+            
             # Handle null values
             for key in ['name', 'current_role', 'email', 'phone', 'linkedin', 'summary']:
                 if parsed_data.get(key) is None:
                     parsed_data[key] = "" if key != 'name' else "Candidate"
+            
+            # Ensure lists are not None
+            for key in ['skills', 'experience', 'education']:
+                if parsed_data.get(key) is None:
+                    parsed_data[key] = []
+            
             return ParsedResume(**parsed_data)
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
-        print(f"AI parsing error: {e}")
+        print(f"[ERROR] AI parsing error: {e}")
+        import traceback
+        print(f"[ERROR] Traceback: {traceback.format_exc()}")
         # Return existing data or minimal fallback
         if existing_data:
             return ParsedResume(**existing_data)
