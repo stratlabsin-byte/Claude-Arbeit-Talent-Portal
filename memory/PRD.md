@@ -89,6 +89,37 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Removed resume versioning complexity
 - Supports all file formats (PDF, Word, images, etc.)
 
+### Phase 11: Notification System (Partial) ✅
+- Email notifications via Pica API / Gmail integration
+- In-app notifications with notification bell UI
+- Recruiters notified on new job creation
+- Notification center in recruiter/admin dashboards
+
+### Phase 12: Candidate Portal ✅ (Jan 24, 2026)
+**Backend:**
+- Candidate registration with validation (Name, Email, Password, Phone required)
+- Separate JWT authentication for candidates
+- Profile management (`/me` endpoint)
+- Interview listing for logged-in candidates
+- Slot booking with ownership verification
+
+**Frontend:**
+- Login/Registration page at `/candidate/login`
+- Toggle between Sign In and Create Account modes
+- Registration form with all fields:
+  - Full Name (required)
+  - Phone Number (required)
+  - Email Address (required)
+  - Password (required)
+  - LinkedIn URL (optional)
+  - Current Company (optional)
+  - Experience Years (optional)
+- Protected Dashboard at `/candidate/dashboard`
+- Interview stats: Pending Action, Upcoming, Completed
+- Interview cards with company/job details
+- Slot selection modal with time options
+- Interview booking confirmation
+
 ---
 
 ## API Endpoints Summary
