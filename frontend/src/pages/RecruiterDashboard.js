@@ -86,7 +86,7 @@ export const RecruiterDashboard = () => {
                 <Card 
                   className="border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer" 
                   data-testid="recruiter-feature-candidates"
-                  onClick={() => navigate('/jobs')}
+                  onClick={() => navigate('/candidates')}
                 >
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-blue-900 mb-2">Manage Candidates</h3>
