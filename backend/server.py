@@ -280,6 +280,9 @@ class CandidateResponse(BaseModel):
     job_id: str
     name: str
     current_role: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    linkedin: Optional[str] = None
     skills: list[str]
     experience: list[dict]
     education: list[dict]
