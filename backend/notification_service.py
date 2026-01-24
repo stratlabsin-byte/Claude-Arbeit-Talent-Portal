@@ -130,24 +130,26 @@ async def send_email_outlook(to: str, subject: str, body: str) -> dict:
 
 async def send_sms_twilio(to: str, message: str) -> dict:
     """Send SMS via Twilio using Pica API"""
-    if not PICA_SECRET_KEY or not PICA_TWILIO_CONNECTION_KEY or not TWILIO_ACCOUNT_SID:
+    creds = get_pica_credentials()
+    
+    if not creds["secret_key"] or not creds["twilio_key"] or not creds["twilio_account_sid"]:
         logger.warning("Twilio credentials not configured")
         return {"success": False, "error": "Twilio credentials not configured"}
     
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
-                f"{PICA_API_BASE}/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json",
+                f"{PICA_API_BASE}/Accounts/{creds['twilio_account_sid']}/Messages.json",
                 headers={
-                    "x-pica-secret": PICA_SECRET_KEY,
-                    "x-pica-connection-key": PICA_TWILIO_CONNECTION_KEY,
+                    "x-pica-secret": creds["secret_key"],
+                    "x-pica-connection-key": creds["twilio_key"],
                     "x-pica-action-id": TWILIO_ACTION_ID,
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Accept": "application/json"
                 },
                 data={
                     "To": to,
-                    "MessagingServiceSid": TWILIO_MESSAGING_SERVICE_SID,
+                    "MessagingServiceSid": creds["twilio_messaging_sid"],
                     "Body": message
                 }
             )
@@ -166,9 +168,11 @@ async def send_sms_twilio(to: str, message: str) -> dict:
 
 async def send_email(to: str, subject: str, body: str) -> dict:
     """Send email using available provider (Gmail first, then Outlook)"""
-    if PICA_GMAIL_CONNECTION_KEY:
+    creds = get_pica_credentials()
+    
+    if creds["gmail_key"]:
         return await send_email_gmail(to, subject, body)
-    elif PICA_OUTLOOK_CONNECTION_KEY:
+    elif creds["outlook_key"]:
         return await send_email_outlook(to, subject, body)
     else:
         logger.warning("No email provider configured")
