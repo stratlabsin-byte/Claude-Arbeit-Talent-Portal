@@ -118,12 +118,24 @@ class CandidatePortalResponse(BaseModel):
     current_company: Optional[str] = None
     experience_years: Optional[int] = None
     created_at: str
+    must_change_password: bool = False
 
 class CandidatePortalTokenResponse(BaseModel):
     """Token response for candidate login"""
     access_token: str
     token_type: str
     candidate: CandidatePortalResponse
+    must_change_password: bool = False
+
+class CandidatePasswordChange(BaseModel):
+    """Password change request for candidate portal"""
+    current_password: str
+    new_password: str
+
+class SendSelectionNotificationRequest(BaseModel):
+    """Request to send selection notification to candidate"""
+    candidate_id: str
+    custom_message: Optional[str] = None
 
 
 # Phase 2: Client Management Models
