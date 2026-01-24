@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, BackgroundTasks
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
@@ -17,6 +17,14 @@ import re
 import json
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 from openai import AsyncOpenAI
+
+# Import notification service
+from notification_service import (
+    send_email,
+    get_new_job_email_template,
+    get_candidate_status_change_email_template,
+    get_interview_booked_email_template
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
