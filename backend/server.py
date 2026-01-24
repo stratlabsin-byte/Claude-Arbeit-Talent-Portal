@@ -775,6 +775,19 @@ Parse the resume and return ONLY valid JSON."""
                 if parsed_data.get(key) is None:
                     parsed_data[key] = []
             
+            # Deduplicate experience entries by company name
+            if parsed_data.get('experience'):
+                seen_companies = {}
+                deduped_experience = []
+                for exp in parsed_data['experience']:
+                    company = exp.get('company', '').lower().strip()
+                    if company and company not in seen_companies:
+                        seen_companies[company] = True
+                        deduped_experience.append(exp)
+                    elif company:
+                        print(f"[DEBUG] Deduped duplicate company: {exp.get('company')}")
+                parsed_data['experience'] = deduped_experience
+            
             return ParsedResume(**parsed_data)
         else:
             raise ValueError("No JSON found in response")
