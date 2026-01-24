@@ -406,3 +406,122 @@ def get_interview_booked_email_template(
     """
     
     return subject, body
+
+
+def get_candidate_selection_email_template(
+    candidate: dict,
+    job: dict,
+    client: dict,
+    login_email: str,
+    temp_password: str,
+    portal_url: str
+) -> tuple:
+    """Generate email for candidate selection with portal login credentials"""
+    subject = f"🎉 Congratulations! You've been selected for {job.get('title', 'a position')} at {client.get('company_name', 'our client')}"
+    
+    body = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: white; padding: 30px; border-radius: 8px 8px 0 0; text-align: center; }}
+            .content {{ background: #f8fafc; padding: 25px; border: 1px solid #e2e8f0; }}
+            .credentials-box {{ background: #1e293b; color: white; padding: 20px; border-radius: 8px; margin: 20px 0; }}
+            .credential-item {{ margin: 10px 0; }}
+            .credential-label {{ color: #94a3b8; font-size: 12px; text-transform: uppercase; }}
+            .credential-value {{ font-size: 16px; font-weight: bold; color: #fff; background: #334155; padding: 8px 12px; border-radius: 4px; margin-top: 4px; font-family: monospace; }}
+            .warning {{ background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 15px 0; border-radius: 0 8px 8px 0; }}
+            .cta-button {{ background: #3b82f6; color: white; padding: 15px 30px; text-decoration: none; border-radius: 8px; display: inline-block; margin: 20px 0; font-weight: bold; font-size: 16px; }}
+            .details {{ background: white; padding: 15px; border-radius: 8px; margin: 15px 0; }}
+            .label {{ font-weight: bold; color: #64748b; font-size: 12px; text-transform: uppercase; }}
+            .value {{ color: #1e293b; margin-bottom: 10px; }}
+            .footer {{ text-align: center; padding: 20px; color: #64748b; font-size: 12px; }}
+            .steps {{ background: #f0fdf4; padding: 15px; border-radius: 8px; margin: 15px 0; }}
+            .step {{ display: flex; align-items: center; margin: 10px 0; }}
+            .step-number {{ background: #10b981; color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-right: 10px; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1 style="margin: 0; font-size: 28px;">🎉 Congratulations!</h1>
+                <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">You've been selected for an interview</p>
+            </div>
+            <div class="content">
+                <p>Dear <strong>{candidate.get('name', 'Candidate')}</strong>,</p>
+                
+                <p>We are pleased to inform you that you have been <strong>shortlisted</strong> for the position of <strong>{job.get('title', 'the role')}</strong> at <strong>{client.get('company_name', 'our client')}</strong>.</p>
+                
+                <div class="details">
+                    <div class="label">Position</div>
+                    <div class="value">{job.get('title', 'Unknown')}</div>
+                    
+                    <div class="label">Company</div>
+                    <div class="value">{client.get('company_name', 'Unknown')}</div>
+                    
+                    <div class="label">Location</div>
+                    <div class="value">{job.get('location', 'To be confirmed')}</div>
+                </div>
+                
+                <h3 style="color: #1e3a8a;">Your Candidate Portal Access</h3>
+                <p>Please use the credentials below to access your Candidate Portal where you can schedule your interview:</p>
+                
+                <div class="credentials-box">
+                    <div class="credential-item">
+                        <div class="credential-label">Portal URL</div>
+                        <div class="credential-value">{portal_url}/candidate/login</div>
+                    </div>
+                    <div class="credential-item">
+                        <div class="credential-label">Email / Username</div>
+                        <div class="credential-value">{login_email}</div>
+                    </div>
+                    <div class="credential-item">
+                        <div class="credential-label">Temporary Password</div>
+                        <div class="credential-value">{temp_password}</div>
+                    </div>
+                </div>
+                
+                <div class="warning">
+                    <strong>⚠️ Important:</strong> You will be required to change your password upon first login for security purposes.
+                </div>
+                
+                <div style="text-align: center;">
+                    <a href="{portal_url}/candidate/login" class="cta-button">Login to Candidate Portal</a>
+                </div>
+                
+                <div class="steps">
+                    <h4 style="margin-top: 0; color: #059669;">Next Steps:</h4>
+                    <div class="step">
+                        <span class="step-number">1</span>
+                        <span>Login to the Candidate Portal using the credentials above</span>
+                    </div>
+                    <div class="step">
+                        <span class="step-number">2</span>
+                        <span>Change your password on first login</span>
+                    </div>
+                    <div class="step">
+                        <span class="step-number">3</span>
+                        <span>View available interview slots and select your preferred time</span>
+                    </div>
+                    <div class="step">
+                        <span class="step-number">4</span>
+                        <span>Confirm your interview booking</span>
+                    </div>
+                </div>
+                
+                <p>If you have any questions, please don't hesitate to reach out to our recruitment team.</p>
+                
+                <p>Best regards,<br><strong>Arbeit Talent Portal Team</strong></p>
+            </div>
+            <div class="footer">
+                <p>This is an automated message from Arbeit Talent Portal</p>
+                <p>© {datetime.now().year} Arbeit. All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    return subject, body
