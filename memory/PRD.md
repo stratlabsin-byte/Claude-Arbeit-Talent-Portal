@@ -197,6 +197,8 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `user_client_roles` - User-role assignments
 - `audit_logs` - Audit trail
 - `interviews` - Interview scheduling
+- `candidate_portal_users` - Candidate portal accounts (separate from job candidates)
+- `notifications` - In-app notifications
 
 ---
 
