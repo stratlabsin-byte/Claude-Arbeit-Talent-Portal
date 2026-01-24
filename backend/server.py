@@ -576,6 +576,69 @@ async def save_cv_file(file: UploadFile, candidate_id: str) -> str:
     
     return f"/api/uploads/{filename}"
 
+
+async def extract_text_from_cv(file: UploadFile) -> str:
+    """Extract text from CV file (PDF, DOCX, or plain text)"""
+    await file.seek(0)
+    file_content = await file.read()
+    filename = file.filename.lower()
+    
+    extracted_text = ""
+    
+    try:
+        if filename.endswith('.pdf'):
+            # Extract text from PDF using pdfplumber
+            with pdfplumber.open(io.BytesIO(file_content)) as pdf:
+                for page in pdf.pages:
+                    page_text = page.extract_text()
+                    if page_text:
+                        extracted_text += page_text + "\n"
+            print(f"[DEBUG] Extracted {len(extracted_text)} chars from PDF")
+            
+        elif filename.endswith('.docx'):
+            # Extract text from DOCX
+            doc = DocxDocument(io.BytesIO(file_content))
+            for paragraph in doc.paragraphs:
+                extracted_text += paragraph.text + "\n"
+            # Also extract from tables
+            for table in doc.tables:
+                for row in table.rows:
+                    for cell in row.cells:
+                        extracted_text += cell.text + " "
+                    extracted_text += "\n"
+            print(f"[DEBUG] Extracted {len(extracted_text)} chars from DOCX")
+            
+        elif filename.endswith('.doc'):
+            # For .doc files, try basic decoding
+            try:
+                extracted_text = file_content.decode('utf-8', errors='ignore')
+            except:
+                extracted_text = file_content.decode('latin-1', errors='ignore')
+            print(f"[DEBUG] Extracted {len(extracted_text)} chars from DOC (basic)")
+            
+        elif filename.endswith(('.txt', '.rtf')):
+            # Plain text files
+            extracted_text = file_content.decode('utf-8', errors='ignore')
+            print(f"[DEBUG] Extracted {len(extracted_text)} chars from text file")
+            
+        else:
+            # Try UTF-8 decoding as fallback
+            extracted_text = file_content.decode('utf-8', errors='ignore')
+            print(f"[DEBUG] Fallback text extraction: {len(extracted_text)} chars")
+    
+    except Exception as e:
+        print(f"[ERROR] Text extraction failed: {e}")
+        extracted_text = f"CV Upload - {file.filename}"
+    
+    # Clean up extracted text
+    if extracted_text:
+        # Remove excessive whitespace but preserve structure
+        extracted_text = re.sub(r'\n{3,}', '\n\n', extracted_text)
+        extracted_text = re.sub(r' {2,}', ' ', extracted_text)
+        extracted_text = extracted_text.strip()
+    
+    return extracted_text if extracted_text else f"CV Upload - {file.filename}"
+
 def redact_text(text: str) -> str:
     """Redact personal information from text"""
     # Email redaction
