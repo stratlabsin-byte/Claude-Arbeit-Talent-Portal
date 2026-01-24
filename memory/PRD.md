@@ -167,6 +167,13 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `GET /api/public/interviews/{id}?token=xxx` - Get interview details
 - `POST /api/public/interviews/{id}/book?slot_id=xxx&token=xxx` - Book slot
 
+### Candidate Portal
+- `POST /api/candidate-portal/register` - Register new candidate
+- `POST /api/candidate-portal/login` - Candidate login
+- `GET /api/candidate-portal/me` - Get candidate profile
+- `GET /api/candidate-portal/my-interviews` - List candidate's interviews
+- `POST /api/candidate-portal/interviews/{id}/book-slot` - Book interview slot
+
 ### Governance
 - `GET /api/governance/roles` - List roles
 - `POST /api/governance/roles` - Create role
