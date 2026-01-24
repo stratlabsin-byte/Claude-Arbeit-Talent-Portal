@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { useNavigate } from 'react-router-dom';
+import { NotificationBell } from '../components/notifications';
 
 export const RecruiterDashboard = () => {
   const { user, logout } = useAuth();
@@ -19,6 +20,7 @@ export const RecruiterDashboard = () => {
         <div className="container mx-auto flex justify-between items-center">
           <h1 className="text-2xl font-bold" data-testid="recruiter-nav-title">Arbeit Talent Portal</h1>
           <div className="flex items-center gap-4">
+            <NotificationBell />
             <span className="text-sm" data-testid="recruiter-user-info">
               {user?.name} ({user?.role})
             </span>
