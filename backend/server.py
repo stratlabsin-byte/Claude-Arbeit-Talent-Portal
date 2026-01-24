@@ -1211,6 +1211,338 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         client_id=current_user.get("client_id")
     )
 
+
+# ============ CANDIDATE PORTAL AUTHENTICATION ============
+
+@api_router.post("/candidate-portal/register", response_model=CandidatePortalResponse)
+async def register_candidate_portal(candidate_data: CandidatePortalRegister):
+    """Register a new candidate for the portal"""
+    # Check if candidate already exists
+    existing = await db.candidate_portal_users.find_one({"email": candidate_data.email})
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A candidate with this email already exists"
+        )
+    
+    # Hash password
+    password_hash = bcrypt.hashpw(candidate_data.password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    
+    # Generate candidate portal ID
+    candidate_portal_id = f"cp_{uuid.uuid4().hex[:12]}"
+    
+    candidate_doc = {
+        "candidate_portal_id": candidate_portal_id,
+        "email": candidate_data.email,
+        "name": candidate_data.name,
+        "phone": candidate_data.phone,
+        "linkedin_url": candidate_data.linkedin_url,
+        "current_company": candidate_data.current_company,
+        "experience_years": candidate_data.experience_years,
+        "password_hash": password_hash,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True
+    }
+    
+    await db.candidate_portal_users.insert_one(candidate_doc)
+    
+    # Try to link with existing candidate records by email
+    await db.candidates.update_many(
+        {"email": candidate_data.email},
+        {"$set": {"candidate_portal_id": candidate_portal_id}}
+    )
+    
+    return CandidatePortalResponse(
+        candidate_portal_id=candidate_portal_id,
+        email=candidate_data.email,
+        name=candidate_data.name,
+        phone=candidate_data.phone,
+        linkedin_url=candidate_data.linkedin_url,
+        current_company=candidate_data.current_company,
+        experience_years=candidate_data.experience_years,
+        created_at=candidate_doc["created_at"]
+    )
+
+
+@api_router.post("/candidate-portal/login", response_model=CandidatePortalTokenResponse)
+async def login_candidate_portal(login_data: CandidatePortalLogin):
+    """Login for candidate portal"""
+    candidate = await db.candidate_portal_users.find_one({"email": login_data.email})
+    
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+    
+    if not bcrypt.checkpw(login_data.password.encode('utf-8'), candidate["password_hash"].encode('utf-8')):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+    
+    # Generate JWT token
+    token_data = {
+        "email": candidate["email"],
+        "candidate_portal_id": candidate["candidate_portal_id"],
+        "type": "candidate_portal",
+        "exp": datetime.now(timezone.utc) + timedelta(hours=24)
+    }
+    
+    token = jwt.encode(token_data, JWT_SECRET, algorithm="HS256")
+    
+    return CandidatePortalTokenResponse(
+        access_token=token,
+        token_type="bearer",
+        candidate=CandidatePortalResponse(
+            candidate_portal_id=candidate["candidate_portal_id"],
+            email=candidate["email"],
+            name=candidate["name"],
+            phone=candidate["phone"],
+            linkedin_url=candidate.get("linkedin_url"),
+            current_company=candidate.get("current_company"),
+            experience_years=candidate.get("experience_years"),
+            created_at=candidate["created_at"]
+        )
+    )
+
+
+async def get_current_candidate(credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer())):
+    """Dependency to get current authenticated candidate"""
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        
+        if payload.get("type") != "candidate_portal":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token type"
+            )
+        
+        candidate = await db.candidate_portal_users.find_one(
+            {"candidate_portal_id": payload["candidate_portal_id"]},
+            {"_id": 0, "password_hash": 0}
+        )
+        
+        if not candidate:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Candidate not found"
+            )
+        
+        return candidate
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired"
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token"
+        )
+
+
+@api_router.get("/candidate-portal/me", response_model=CandidatePortalResponse)
+async def get_candidate_me(current_candidate: dict = Depends(get_current_candidate)):
+    """Get current authenticated candidate"""
+    return CandidatePortalResponse(
+        candidate_portal_id=current_candidate["candidate_portal_id"],
+        email=current_candidate["email"],
+        name=current_candidate["name"],
+        phone=current_candidate["phone"],
+        linkedin_url=current_candidate.get("linkedin_url"),
+        current_company=current_candidate.get("current_company"),
+        experience_years=current_candidate.get("experience_years"),
+        created_at=current_candidate["created_at"]
+    )
+
+
+@api_router.get("/candidate-portal/my-interviews")
+async def get_candidate_interviews(current_candidate: dict = Depends(get_current_candidate)):
+    """Get all interviews for the logged-in candidate"""
+    # Find candidate records linked to this portal user
+    candidate_records = await db.candidates.find(
+        {"$or": [
+            {"candidate_portal_id": current_candidate["candidate_portal_id"]},
+            {"email": current_candidate["email"]}
+        ]},
+        {"_id": 0}
+    ).to_list(100)
+    
+    candidate_ids = [c["candidate_id"] for c in candidate_records]
+    
+    if not candidate_ids:
+        return []
+    
+    # Find all interviews for these candidates
+    interviews = await db.interviews.find(
+        {"candidate_id": {"$in": candidate_ids}},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Enrich with job and client info
+    result = []
+    for interview in interviews:
+        job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+        client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+        candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+        
+        result.append({
+            **interview,
+            "job_title": job.get("title") if job else None,
+            "job_description": job.get("description") if job else None,
+            "job_location": job.get("location") if job else None,
+            "job_work_model": job.get("work_model") if job else None,
+            "company_name": client.get("company_name") if client else None,
+            "candidate_name": candidate.get("name") if candidate else None
+        })
+    
+    return result
+
+
+@api_router.post("/candidate-portal/interviews/{interview_id}/book-slot")
+async def candidate_portal_book_slot(
+    interview_id: str,
+    slot_id: str,
+    current_candidate: dict = Depends(get_current_candidate)
+):
+    """Candidate books an interview slot (requires login)"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Interview not found"
+        )
+    
+    # Verify this interview belongs to the candidate
+    candidate_records = await db.candidates.find(
+        {"$or": [
+            {"candidate_portal_id": current_candidate["candidate_portal_id"]},
+            {"email": current_candidate["email"]}
+        ]},
+        {"_id": 0, "candidate_id": 1}
+    ).to_list(100)
+    
+    candidate_ids = [c["candidate_id"] for c in candidate_records]
+    
+    if interview["candidate_id"] not in candidate_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This interview does not belong to you"
+        )
+    
+    # Verify interview is in correct status
+    if interview["interview_status"] != "Awaiting Candidate Confirmation":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Interview is not awaiting confirmation (current status: {interview['interview_status']})"
+        )
+    
+    # Find the selected slot
+    selected_slot = None
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_id:
+            selected_slot = slot
+            break
+    
+    if not selected_slot:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Slot not found"
+        )
+    
+    if not selected_slot.get("is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Slot is no longer available"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Update interview with selected slot
+    update_data = {
+        "selected_slot_id": slot_id,
+        "scheduled_start_time": selected_slot["start_time"],
+        "scheduled_end_time": selected_slot["end_time"],
+        "interview_status": "Confirmed",
+        "candidate_confirmation_timestamp": now,
+        "updated_at": now
+    }
+    
+    # Mark selected slot as unavailable
+    updated_slots = []
+    for slot in interview.get("proposed_slots", []):
+        if slot["slot_id"] == slot_id:
+            slot["is_available"] = False
+        updated_slots.append(slot)
+    update_data["proposed_slots"] = updated_slots
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": update_data}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_candidate["candidate_portal_id"],
+        user_email=current_candidate["email"],
+        user_role="candidate",
+        action_type="INTERVIEW_SLOT_BOOKED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        new_value={
+            "slot_id": slot_id,
+            "start_time": selected_slot["start_time"],
+            "booked_via": "candidate_portal"
+        }
+    )
+    
+    # Create notification for recruiters
+    notification_doc = {
+        "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+        "type": "INTERVIEW_BOOKED",
+        "title": f"Interview Confirmed: {current_candidate['name']}",
+        "message": f"{current_candidate['name']} has confirmed their interview slot",
+        "entity_type": "interview",
+        "entity_id": interview_id,
+        "client_id": interview["client_id"],
+        "for_roles": ["admin", "recruiter"],
+        "created_by": current_candidate["email"],
+        "created_at": now,
+        "read_by": []
+    }
+    await db.notifications.insert_one(notification_doc)
+    
+    # Send email notification to recruiters
+    try:
+        from notification_service import send_email, get_interview_booked_email_template
+        
+        job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+        client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+        candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+        
+        from datetime import datetime as dt
+        slot_time = dt.fromisoformat(selected_slot["start_time"].replace('Z', '+00:00')).strftime('%B %d, %Y at %I:%M %p')
+        
+        subject, body = get_interview_booked_email_template(
+            interview, candidate or {}, job or {}, client or {}, slot_time
+        )
+        
+        recruiters = await db.users.find(
+            {"role": {"$in": ["admin", "recruiter"]}},
+            {"_id": 0, "email": 1}
+        ).to_list(100)
+        
+        for recruiter in recruiters:
+            await send_email(recruiter["email"], subject, body)
+    except Exception as e:
+        logging.error(f"Error sending interview booked notification: {str(e)}")
+    
+    return {"message": "Interview slot confirmed", "interview_id": interview_id}
+
+
 # ============ CLIENT MANAGEMENT (Phase 2) ============
 
 async def require_admin_or_recruiter(current_user: dict = Depends(get_current_user)):
