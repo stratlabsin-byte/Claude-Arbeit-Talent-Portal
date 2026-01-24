@@ -9,7 +9,7 @@ import io
 import time
 from pathlib import Path
 
-API_URL = "https://hire-flow-29.preview.emergentagent.com/api"
+API_URL = "https://talent-portal-26.preview.emergentagent.com/api"
 
 class CVVersioningTestSuite:
     def __init__(self):

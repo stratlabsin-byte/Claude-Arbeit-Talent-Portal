@@ -4928,7 +4928,7 @@ async def get_booking_link(
     booking_token = generate_booking_token(interview_id)
     
     # Get the frontend URL from environment or construct it
-    frontend_url = os.environ.get('FRONTEND_URL', 'https://hire-flow-29.preview.emergentagent.com')
+    frontend_url = os.environ.get('FRONTEND_URL', 'https://talent-portal-26.preview.emergentagent.com')
     booking_link = f"{frontend_url}/book/{interview_id}/{booking_token}"
     
     return {
