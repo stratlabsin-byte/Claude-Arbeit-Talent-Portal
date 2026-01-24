@@ -51,8 +51,10 @@ MIME-Version: 1.0
 
 async def send_email_gmail(to: str, subject: str, body: str) -> dict:
     """Send email via Gmail using Pica API"""
-    if not PICA_SECRET_KEY or not PICA_GMAIL_CONNECTION_KEY:
-        logger.warning("Gmail credentials not configured")
+    creds = get_pica_credentials()
+    
+    if not creds["secret_key"] or not creds["gmail_key"]:
+        logger.warning(f"Gmail credentials not configured. Secret: {bool(creds['secret_key'])}, Gmail: {bool(creds['gmail_key'])}")
         return {"success": False, "error": "Gmail credentials not configured"}
     
     try:
@@ -62,8 +64,8 @@ async def send_email_gmail(to: str, subject: str, body: str) -> dict:
             response = await client.post(
                 f"{PICA_API_BASE}/users/me/messages/send",
                 headers={
-                    "x-pica-secret": PICA_SECRET_KEY,
-                    "x-pica-connection-key": PICA_GMAIL_CONNECTION_KEY,
+                    "x-pica-secret": creds["secret_key"],
+                    "x-pica-connection-key": creds["gmail_key"],
                     "x-pica-action-id": GMAIL_ACTION_ID,
                     "Content-Type": "application/json"
                 },
