@@ -227,7 +227,7 @@ export const CandidatesList = () => {
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex-1">
                       <h3 className="text-lg font-bold text-gray-900 mb-1 group-hover:text-blue-600 transition-colors">
-                        {candidate.name}
+                        {candidate.name || 'Unknown Candidate'}
                       </h3>
                       {candidate.current_role && (
                         <p className="text-sm text-gray-600">{candidate.current_role}</p>
