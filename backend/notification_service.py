@@ -7,17 +7,28 @@ import httpx
 import logging
 from typing import Optional, List
 from datetime import datetime
+from dotenv import load_dotenv
+from pathlib import Path
+
+# Load environment variables
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
 
 logger = logging.getLogger(__name__)
 
 # Pica API Configuration
 PICA_API_BASE = "https://api.picaos.com/v1/passthrough"
-PICA_SECRET_KEY = os.environ.get("PICA_SECRET_KEY")
-PICA_GMAIL_CONNECTION_KEY = os.environ.get("PICA_GMAIL_CONNECTION_KEY")
-PICA_OUTLOOK_CONNECTION_KEY = os.environ.get("PICA_OUTLOOK_MAIL_CONNECTION_KEY")
-PICA_TWILIO_CONNECTION_KEY = os.environ.get("PICA_TWILIO_CONNECTION_KEY")
-TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
-TWILIO_MESSAGING_SERVICE_SID = os.environ.get("TWILIO_MESSAGING_SERVICE_SID")
+
+def get_pica_credentials():
+    """Get Pica credentials from environment"""
+    return {
+        "secret_key": os.environ.get("PICA_SECRET_KEY"),
+        "gmail_key": os.environ.get("PICA_GMAIL_CONNECTION_KEY"),
+        "outlook_key": os.environ.get("PICA_OUTLOOK_MAIL_CONNECTION_KEY"),
+        "twilio_key": os.environ.get("PICA_TWILIO_CONNECTION_KEY"),
+        "twilio_account_sid": os.environ.get("TWILIO_ACCOUNT_SID"),
+        "twilio_messaging_sid": os.environ.get("TWILIO_MESSAGING_SERVICE_SID")
+    }
 
 # Gmail Action ID from Pica docs
 GMAIL_ACTION_ID = "conn_mod_def::F_JeJ_A_TKg::cc2kvVQQTiiIiLEDauy6zQ"
