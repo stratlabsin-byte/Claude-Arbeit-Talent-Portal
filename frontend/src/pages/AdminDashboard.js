@@ -68,6 +68,7 @@ export const AdminDashboard = () => {
         <div className="container mx-auto flex justify-between items-center">
           <h1 className="text-2xl font-bold" data-testid="admin-nav-title">Arbeit Talent Portal</h1>
           <div className="flex items-center gap-4">
+            <NotificationBell />
             <span className="text-sm" data-testid="admin-user-info">
               {user?.name} ({user?.role})
             </span>
