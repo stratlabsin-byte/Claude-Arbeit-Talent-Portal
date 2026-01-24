@@ -911,6 +911,19 @@ Generate the candidate story with ACCURATE timeline and fit_score. Return ONLY v
             print(f"[DEBUG] Story fit_score from AI: {story_data.get('fit_score')}")
             print(f"[DEBUG] Timeline entries: {len(story_data.get('timeline', []))}")
             
+            # Deduplicate timeline entries by company name
+            if story_data.get('timeline'):
+                seen_companies = {}
+                deduped_timeline = []
+                for entry in story_data['timeline']:
+                    company = entry.get('company', '').lower().strip()
+                    if company and company not in seen_companies:
+                        seen_companies[company] = True
+                        deduped_timeline.append(entry)
+                    elif company:
+                        print(f"[DEBUG] Deduped duplicate timeline company: {entry.get('company')}")
+                story_data['timeline'] = deduped_timeline
+            
             # Validate fit_score - only override if clearly wrong
             ai_fit_score = story_data.get('fit_score')
             if ai_fit_score is None or ai_fit_score == 0:
@@ -927,15 +940,19 @@ Generate the candidate story with ACCURATE timeline and fit_score. Return ONLY v
                 story_data['highlights'] = []
             if not story_data.get('timeline'):
                 # Build timeline from experience if AI didn't provide it
-                story_data['timeline'] = [
-                    {
-                        "year": exp.get('duration', ''),
-                        "title": exp.get('role', ''),
-                        "company": exp.get('company', ''),
-                        "achievement": exp.get('achievements', [''])[0] if exp.get('achievements') else ''
-                    }
-                    for exp in candidate_data.get('experience', [])[:5]
-                ]
+                seen_companies = {}
+                deduped_exp_timeline = []
+                for exp in candidate_data.get('experience', [])[:5]:
+                    company = exp.get('company', '').lower().strip()
+                    if company and company not in seen_companies:
+                        seen_companies[company] = True
+                        deduped_exp_timeline.append({
+                            "year": exp.get('duration', ''),
+                            "title": exp.get('role', ''),
+                            "company": exp.get('company', ''),
+                            "achievement": exp.get('achievements', [''])[0] if exp.get('achievements') else ''
+                        })
+                story_data['timeline'] = deduped_exp_timeline
             if not story_data.get('skills'):
                 story_data['skills'] = candidate_data.get('skills', [])[:15]
                 
