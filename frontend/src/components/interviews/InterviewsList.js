@@ -329,6 +329,136 @@ export const InterviewsList = ({
           </Card>
         );
       })}
+
+      {/* Send Interview Invite Dialog */}
+      <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-blue-600" />
+              Send Interview Invitation
+            </DialogTitle>
+            <DialogDescription>
+              Send an interview invitation email to the candidate with meeting details.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Interview Mode */}
+            <div className="space-y-2">
+              <Label>Interview Mode</Label>
+              <Select 
+                value={inviteData.interview_mode}
+                onValueChange={(value) => setInviteData(prev => ({ ...prev, interview_mode: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Video">Video Call</SelectItem>
+                  <SelectItem value="Phone">Phone Call</SelectItem>
+                  <SelectItem value="Onsite">In Person</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Duration */}
+            <div className="space-y-2">
+              <Label>Duration</Label>
+              <Select 
+                value={inviteData.duration_minutes.toString()}
+                onValueChange={(value) => setInviteData(prev => ({ ...prev, duration_minutes: parseInt(value) }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 minutes</SelectItem>
+                  <SelectItem value="45">45 minutes</SelectItem>
+                  <SelectItem value="60">1 hour</SelectItem>
+                  <SelectItem value="90">1.5 hours</SelectItem>
+                  <SelectItem value="120">2 hours</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Time Zone */}
+            <div className="space-y-2">
+              <Label>Time Zone</Label>
+              <Select 
+                value={inviteData.time_zone}
+                onValueChange={(value) => setInviteData(prev => ({ ...prev, time_zone: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="IST (Indian Standard Time)">IST (Indian Standard Time)</SelectItem>
+                  <SelectItem value="EST (Eastern Standard Time)">EST (Eastern Standard Time)</SelectItem>
+                  <SelectItem value="PST (Pacific Standard Time)">PST (Pacific Standard Time)</SelectItem>
+                  <SelectItem value="GMT (Greenwich Mean Time)">GMT (Greenwich Mean Time)</SelectItem>
+                  <SelectItem value="CET (Central European Time)">CET (Central European Time)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Meeting Link (Manual Entry) */}
+            <div className="space-y-2">
+              <Label>Meeting Link (Optional)</Label>
+              <Input
+                placeholder="https://meet.google.com/xxx-xxxx-xxx or Zoom link"
+                value={inviteData.meeting_link}
+                onChange={(e) => setInviteData(prev => ({ ...prev, meeting_link: e.target.value }))}
+              />
+              <p className="text-xs text-gray-500">Leave empty if you want to auto-generate via Google Calendar</p>
+            </div>
+
+            {/* Auto-create Calendar Event */}
+            <div className="flex items-center space-x-2 p-3 bg-blue-50 rounded-lg">
+              <Checkbox
+                id="auto-calendar"
+                checked={inviteData.auto_create_calendar_event}
+                onCheckedChange={(checked) => setInviteData(prev => ({ 
+                  ...prev, 
+                  auto_create_calendar_event: checked,
+                  meeting_link: checked ? '' : prev.meeting_link
+                }))}
+              />
+              <div className="flex-1">
+                <Label htmlFor="auto-calendar" className="cursor-pointer">
+                  Auto-create Google Calendar event with Meet link
+                </Label>
+                <p className="text-xs text-gray-500">
+                  Creates a calendar event and generates a Google Meet link automatically
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowInviteDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSendInvite}
+              disabled={sendingInvite || (!inviteData.meeting_link && !inviteData.auto_create_calendar_event)}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {sendingInvite ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Invitation
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
