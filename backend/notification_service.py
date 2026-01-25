@@ -417,12 +417,14 @@ def get_candidate_selection_email_template(
     portal_url: str
 ) -> tuple:
     """Generate email for candidate selection with portal login credentials"""
-    subject = f"🎉 Congratulations! You've been selected for {job.get('title', 'a position')} at {client.get('company_name', 'our client')}"
+    # Avoid emoji in subject line to prevent encoding issues
+    subject = f"Congratulations! You've been selected for {job.get('title', 'a position')} at {client.get('company_name', 'our client')}"
     
     body = f"""
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <style>
             body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
             .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
