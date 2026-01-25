@@ -4,6 +4,11 @@ import axios from 'axios';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Checkbox } from '../ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../ui/dialog';
 import { toast } from 'sonner';
 import { 
   Calendar, 
@@ -18,7 +23,8 @@ import {
   MoreHorizontal,
   Eye,
   Link,
-  Copy
+  Copy,
+  Mail
 } from 'lucide-react';
 import {
   DropdownMenu,
