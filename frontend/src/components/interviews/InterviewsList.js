@@ -114,9 +114,11 @@ export const InterviewsList = ({
 
       switch (action) {
         case 'send-invite':
-          endpoint = `${API}/interviews/${interviewId}/send-invite`;
-          successMessage = 'Interview invite sent';
-          break;
+          // Open dialog instead of directly sending
+          const interview = interviews.find(i => i.interview_id === interviewId);
+          setSelectedInterview(interview);
+          setShowInviteDialog(true);
+          return;
         case 'complete':
           endpoint = `${API}/interviews/${interviewId}/mark-completed`;
           successMessage = 'Interview marked as completed';
@@ -142,6 +144,44 @@ export const InterviewsList = ({
     } catch (error) {
       console.error(`Failed to ${action} interview:`, error);
       toast.error(error.response?.data?.detail || `Failed to ${action} interview`);
+    }
+  };
+
+  const handleSendInvite = async () => {
+    if (!selectedInterview) return;
+    
+    setSendingInvite(true);
+    try {
+      const response = await axios.post(
+        `${API}/interviews/${selectedInterview.interview_id}/send-invite`,
+        inviteData,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      
+      if (response.data.email_sent) {
+        toast.success(`Interview invitation sent to candidate!`);
+        if (response.data.calendar_event_created) {
+          toast.success('Google Calendar event created with meeting link');
+        }
+      } else {
+        toast.warning('Invitation created but email delivery may have failed');
+      }
+      
+      setShowInviteDialog(false);
+      setSelectedInterview(null);
+      setInviteData({
+        meeting_link: '',
+        interview_mode: 'Video',
+        duration_minutes: 30,
+        time_zone: 'IST (Indian Standard Time)',
+        auto_create_calendar_event: false
+      });
+      fetchInterviews();
+    } catch (error) {
+      console.error('Failed to send invite:', error);
+      toast.error(error.response?.data?.detail || 'Failed to send interview invitation');
+    } finally {
+      setSendingInvite(false);
     }
   };
 
