@@ -1637,9 +1637,18 @@ async def change_candidate_password(
     current_candidate: dict = Depends(get_current_candidate)
 ):
     """Change password for candidate portal user"""
+    # Fetch full user data including password_hash
+    full_user = await db.candidate_portal_users.find_one(
+        {"candidate_portal_id": current_candidate["candidate_portal_id"]},
+        {"_id": 0}
+    )
+    
+    if not full_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
     # Verify current password
     if not bcrypt.checkpw(password_data.current_password.encode('utf-8'), 
-                          current_candidate["password_hash"].encode('utf-8')):
+                          full_user["password_hash"].encode('utf-8')):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Current password is incorrect"
