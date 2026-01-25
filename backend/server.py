@@ -4936,12 +4936,24 @@ async def book_interview_slot(
     return await get_interview(interview_id, current_user)
 
 
+class SendInterviewInviteRequest(BaseModel):
+    """Request to send interview invitation email"""
+    meeting_link: Optional[str] = None
+    interview_mode: Optional[str] = "Video"
+    duration_minutes: Optional[int] = 30
+    time_zone: Optional[str] = "IST (Indian Standard Time)"
+    auto_create_calendar_event: Optional[bool] = False
+
+
 @api_router.post("/interviews/{interview_id}/send-invite")
 async def send_interview_invite(
     interview_id: str,
+    request: SendInterviewInviteRequest = None,
     current_user: dict = Depends(get_current_user)
 ):
-    """Mark interview invite as sent"""
+    """Send interview invitation email to candidate"""
+    from notification_service import send_email, get_interview_invitation_email_template, create_google_calendar_event
+    
     interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
     if not interview:
         raise HTTPException(
@@ -4957,16 +4969,83 @@ async def send_interview_invite(
                 detail="Access denied"
             )
     
+    # Get candidate details
+    candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    candidate_email = candidate.get("email")
+    if not candidate_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Candidate does not have an email address"
+        )
+    
+    # Get job and client details
+    job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+    client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+    
+    if not job or not client:
+        raise HTTPException(status_code=404, detail="Job or client not found")
+    
+    # Get recruiter info
+    recruiter = await db.users.find_one({"email": current_user["email"]}, {"_id": 0, "password_hash": 0})
+    
+    # Prepare interview data
+    interview_data = {
+        "interview_id": interview_id,
+        "scheduled_at": interview.get("scheduled_start_time", ""),
+        "duration_minutes": request.duration_minutes if request else 30,
+        "interview_mode": request.interview_mode if request else "Video",
+        "time_zone": request.time_zone if request else "IST (Indian Standard Time)",
+        "meeting_link": request.meeting_link if request else ""
+    }
+    
+    # Auto-create Google Calendar event if requested
+    calendar_result = None
+    if request and request.auto_create_calendar_event:
+        calendar_result = await create_google_calendar_event(
+            interview_data,
+            candidate,
+            job,
+            client
+        )
+        if calendar_result.get("success"):
+            interview_data["meeting_link"] = calendar_result.get("meeting_link", "")
+    
+    # Generate and send email
+    subject, body = get_interview_invitation_email_template(
+        candidate=candidate,
+        job=job,
+        client=client,
+        interview=interview_data,
+        recruiter=recruiter
+    )
+    
+    email_result = await send_email(candidate_email, subject, body)
+    
     now = datetime.now(timezone.utc).isoformat()
+    
+    # Update interview record
+    update_data = {
+        "invite_sent": True,
+        "invite_sent_by": current_user["email"],
+        "invite_sent_at": now,
+        "interview_status": "Scheduled" if interview["interview_status"] == "Confirmed" else interview["interview_status"],
+        "meeting_link": interview_data.get("meeting_link", ""),
+        "interview_mode": interview_data.get("interview_mode", "Video"),
+        "duration_minutes": interview_data.get("duration_minutes", 30),
+        "time_zone": interview_data.get("time_zone", ""),
+        "updated_at": now
+    }
+    
+    if calendar_result and calendar_result.get("success"):
+        update_data["calendar_event_id"] = calendar_result.get("event_id", "")
+        update_data["calendar_link"] = calendar_result.get("calendar_link", "")
     
     await db.interviews.update_one(
         {"interview_id": interview_id},
-        {"$set": {
-            "invite_sent": True,
-            "invite_sent_by": current_user["email"],
-            "interview_status": "Scheduled" if interview["interview_status"] == "Confirmed" else interview["interview_status"],
-            "updated_at": now
-        }}
+        {"$set": update_data}
     )
     
     # Log audit event
@@ -4977,10 +5056,22 @@ async def send_interview_invite(
         action_type="INTERVIEW_INVITE_SENT",
         entity_type="interview",
         entity_id=interview_id,
-        client_id=interview["client_id"]
+        client_id=interview["client_id"],
+        new_value={
+            "candidate_email": candidate_email,
+            "email_sent": email_result.get("success", False),
+            "calendar_created": calendar_result.get("success", False) if calendar_result else False
+        }
     )
     
-    return {"message": "Invite marked as sent", "interview_id": interview_id}
+    return {
+        "message": "Interview invitation sent successfully",
+        "interview_id": interview_id,
+        "email_sent": email_result.get("success", False),
+        "candidate_email": candidate_email,
+        "meeting_link": interview_data.get("meeting_link", ""),
+        "calendar_event_created": calendar_result.get("success", False) if calendar_result else False
+    }
 
 
 @api_router.post("/interviews/{interview_id}/mark-completed")
