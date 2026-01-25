@@ -77,6 +77,16 @@ export const InterviewsList = ({
 }) => {
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [selectedInterview, setSelectedInterview] = useState(null);
+  const [inviteData, setInviteData] = useState({
+    meeting_link: '',
+    interview_mode: 'Video',
+    duration_minutes: 30,
+    time_zone: 'IST (Indian Standard Time)',
+    auto_create_calendar_event: false
+  });
+  const [sendingInvite, setSendingInvite] = useState(false);
 
   useEffect(() => {
     fetchInterviews();
