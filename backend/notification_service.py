@@ -527,3 +527,263 @@ def get_candidate_selection_email_template(
     """
     
     return subject, body
+
+
+def get_interview_invitation_email_template(
+    candidate: dict,
+    job: dict,
+    client: dict,
+    interview: dict,
+    recruiter: dict = None
+) -> tuple:
+    """Generate interview invitation email for candidate"""
+    
+    # Extract interview details
+    scheduled_at = interview.get('scheduled_at', '')
+    interview_mode = interview.get('interview_mode', 'Video')
+    meeting_link = interview.get('meeting_link', '')
+    duration_minutes = interview.get('duration_minutes', 30)
+    time_zone = interview.get('time_zone', 'IST (Indian Standard Time)')
+    
+    # Parse date/time
+    try:
+        from datetime import datetime
+        dt = datetime.fromisoformat(scheduled_at.replace('Z', '+00:00'))
+        formatted_date = dt.strftime('%A, %B %d, %Y')
+        start_time = dt.strftime('%I:%M %p')
+        # Calculate end time
+        from datetime import timedelta
+        end_dt = dt + timedelta(minutes=duration_minutes)
+        end_time = end_dt.strftime('%I:%M %p')
+    except:
+        formatted_date = scheduled_at
+        start_time = "TBD"
+        end_time = "TBD"
+    
+    # Recruiter info
+    recruiter_name = recruiter.get('name', 'Recruiting Team') if recruiter else 'Recruiting Team'
+    recruiter_email = recruiter.get('email', 'recruiting@company.com') if recruiter else 'recruiting@company.com'
+    recruiter_phone = recruiter.get('phone', '') if recruiter else ''
+    
+    candidate_first_name = candidate.get('name', 'Candidate').split()[0]
+    
+    subject = f"Interview Invitation: {job.get('title', 'Position')} at {client.get('company_name', 'Company')}"
+    
+    body = f"""
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Interview Invitation</title>
+  <style>
+    body {{
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #f4f4f4;
+      margin: 0;
+      padding: 0;
+    }}
+    .container {{
+      max-width: 600px;
+      margin: 30px auto;
+      background-color: #ffffff;
+      padding: 24px;
+      border-radius: 4px;
+    }}
+    .header {{
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      color: #222222;
+    }}
+    .section {{
+      margin-bottom: 18px;
+      font-size: 14px;
+      color: #333333;
+      line-height: 1.5;
+    }}
+    .details {{
+      background-color: #f8f8f8;
+      padding: 15px;
+      border-left: 4px solid #2e7d32;
+      font-size: 14px;
+    }}
+    .footer {{
+      font-size: 12px;
+      color: #666666;
+      margin-top: 30px;
+      line-height: 1.4;
+    }}
+    a {{
+      color: #1a73e8;
+      text-decoration: none;
+    }}
+    .btn {{
+      display: inline-block;
+      background-color: #1a73e8;
+      color: white !important;
+      padding: 12px 24px;
+      border-radius: 4px;
+      text-decoration: none;
+      font-weight: bold;
+      margin-top: 10px;
+    }}
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      Interview Invitation
+    </div>
+
+    <div class="section">
+      Dear {candidate_first_name},
+    </div>
+
+    <div class="section">
+      We are pleased to inform you that your interview has been scheduled for the
+      <strong>{job.get('title', 'Position')}</strong> role at <strong>{client.get('company_name', 'Company')}</strong>.
+    </div>
+
+    <div class="details">
+      <strong><u>Interview Details</u></strong><br><br>
+      <strong>Date:</strong> {formatted_date}<br><br>
+      <strong>Start Time:</strong> {start_time}<br><br>
+      <strong>End Time:</strong> {end_time}<br><br>
+      <strong>Time Zone:</strong> {time_zone}<br><br>
+      <strong>Interview Mode:</strong> {interview_mode}<br><br>
+      <strong>Duration:</strong> {duration_minutes} minutes<br><br>
+      {f'<strong>Location / Meeting Link:</strong><br><a href="{meeting_link}" class="btn">Join Interview</a>' if meeting_link else '<strong>Meeting details will be shared before the interview.</strong>'}
+    </div>
+
+    <br>
+
+    <div class="section">
+      <strong><u>Action Required:</u></strong><br><br>
+      To help us coordinate effectively with the interview panel, please confirm your attendance by replying to this email with:<br>
+      <strong>"Confirmed – I will attend the interview as scheduled."</strong>
+    </div>
+
+    <div class="section">
+      Out of respect for the interview panel's time and scheduling commitments, we request candidates to inform us
+      <strong>at least 2 hours in advance</strong> if they are unable to attend the interview.
+      <br><br>
+      Please note that interview attendance is an important part of the selection process, and
+      <strong>missed interviews or late cancellations may be considered in future interview submissions</strong>.
+    </div>
+
+    <div class="section">
+      If you have any questions or encounter any technical difficulties prior to the interview, please contact:
+      <br><br>
+      <strong>{recruiter_name}</strong><br>
+      {recruiter_email}<br>
+      {f'{recruiter_phone}<br>' if recruiter_phone else ''}
+    </div>
+
+    <div class="section">
+      We look forward to your participation and wish you the best of luck!
+    </div>
+
+    <div class="footer">
+      {client.get('company_name', 'Company')} – Recruiting Team<br><br>
+      This is a system-generated email. Please do not share interview links publicly.
+    </div>
+  </div>
+</body>
+</html>
+    """
+    
+    return subject, body
+
+
+async def create_google_calendar_event(
+    interview: dict,
+    candidate: dict,
+    job: dict,
+    client: dict
+) -> dict:
+    """Create a Google Calendar event for the interview and get meeting link"""
+    import os
+    import httpx
+    
+    calendar_key = os.environ.get('PICA_GOOGLE_CALENDAR_KEY')
+    pica_secret = os.environ.get('PICA_SECRET_KEY')
+    
+    if not calendar_key or not pica_secret:
+        return {"success": False, "error": "Google Calendar credentials not configured"}
+    
+    try:
+        # Parse scheduled time
+        scheduled_at = interview.get('scheduled_at', '')
+        duration_minutes = interview.get('duration_minutes', 30)
+        
+        from datetime import datetime, timedelta
+        dt = datetime.fromisoformat(scheduled_at.replace('Z', '+00:00'))
+        end_dt = dt + timedelta(minutes=duration_minutes)
+        
+        # Create event payload
+        event_data = {
+            "summary": f"Interview: {candidate.get('name', 'Candidate')} - {job.get('title', 'Position')}",
+            "description": f"""Interview for {job.get('title', 'Position')} at {client.get('company_name', 'Company')}
+
+Candidate: {candidate.get('name', 'Candidate')}
+Email: {candidate.get('email', 'N/A')}
+Phone: {candidate.get('phone', 'N/A')}
+
+Job: {job.get('title', 'Position')}
+Company: {client.get('company_name', 'Company')}
+""",
+            "start": {
+                "dateTime": dt.isoformat(),
+                "timeZone": interview.get('time_zone', 'Asia/Kolkata')
+            },
+            "end": {
+                "dateTime": end_dt.isoformat(),
+                "timeZone": interview.get('time_zone', 'Asia/Kolkata')
+            },
+            "conferenceData": {
+                "createRequest": {
+                    "requestId": interview.get('interview_id', 'interview'),
+                    "conferenceSolutionKey": {
+                        "type": "hangoutsMeet"
+                    }
+                }
+            },
+            "attendees": [
+                {"email": candidate.get('email', '')}
+            ]
+        }
+        
+        async with httpx.AsyncClient() as client_http:
+            response = await client_http.post(
+                "https://api.picaos.com/v1/passthrough/google-calendar/events",
+                headers={
+                    "x-pica-secret": pica_secret,
+                    "x-pica-connection-key": calendar_key,
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "calendarId": "primary",
+                    "conferenceDataVersion": 1,
+                    "sendUpdates": "all",
+                    **event_data
+                },
+                timeout=30.0
+            )
+            
+            if response.status_code in [200, 201]:
+                result = response.json()
+                meeting_link = result.get('hangoutLink', '') or result.get('conferenceData', {}).get('entryPoints', [{}])[0].get('uri', '')
+                return {
+                    "success": True,
+                    "event_id": result.get('id', ''),
+                    "meeting_link": meeting_link,
+                    "calendar_link": result.get('htmlLink', '')
+                }
+            else:
+                logger.error(f"Google Calendar API error: {response.status_code} - {response.text}")
+                return {"success": False, "error": f"Calendar API error: {response.status_code}"}
+                
+    except Exception as e:
+        logger.error(f"Failed to create calendar event: {e}")
+        return {"success": False, "error": str(e)}
