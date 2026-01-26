@@ -2289,9 +2289,10 @@ async def list_client_users(
 async def create_client_user(
     client_id: str,
     user_data: ClientUserCreate,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(require_admin_or_recruiter)
 ):
-    """Create a new user for a specific client"""
+    """Create a new user for a specific client. Sends welcome email with credentials."""
     # Verify client exists
     client = await db.clients.find_one({"client_id": client_id})
     if not client:
@@ -2320,11 +2321,26 @@ async def create_client_user(
         "role": "client_user",  # Always client_user for this endpoint
         "client_id": client_id,
         "password_hash": password_hash,
+        "must_change_password": True,  # Enforce password change on first login
         "created_at": datetime.now(timezone.utc).isoformat(),
         "created_by": current_user["email"]
     }
     
     await db.users.insert_one(user_doc)
+    
+    # Send welcome email with credentials
+    frontend_url = os.environ.get('REACT_APP_FRONTEND_URL', 'https://arbeit.co.in')
+    try:
+        background_tasks.add_task(
+            send_client_user_welcome_email,
+            user_data.email,
+            user_data.name,
+            client.get("company_name", "Your Company"),
+            user_data.password,  # The original password provided
+            frontend_url
+        )
+    except Exception as e:
+        print(f"Failed to send welcome email: {e}")
     
     return UserResponse(
         email=user_data.email,
