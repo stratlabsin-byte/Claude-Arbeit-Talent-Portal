@@ -31,7 +31,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 const STATUS_CONFIG = {
-  'Awaiting Confirmation': { color: 'bg-amber-100 text-amber-800 border-amber-200', icon: Clock },
+  'Awaiting Candidate Confirmation': { color: 'bg-amber-100 text-amber-800 border-amber-200', icon: Clock },
   'Confirmed': { color: 'bg-blue-100 text-blue-800 border-blue-200', icon: CheckCircle },
   'Scheduled': { color: 'bg-green-100 text-green-800 border-green-200', icon: Calendar },
   'Completed': { color: 'bg-teal-100 text-teal-800 border-teal-200', icon: CheckCircle },
