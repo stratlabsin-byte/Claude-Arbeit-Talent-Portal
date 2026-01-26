@@ -29,6 +29,7 @@ export const CandidateDetail = () => {
   const [showScheduler, setShowScheduler] = useState(false);
   const [interviewsKey, setInterviewsKey] = useState(0);
   const [sendingNotification, setSendingNotification] = useState(false);
+  const [deletingCandidate, setDeletingCandidate] = useState(false);
   const [expandedSections, setExpandedSections] = useState({
     story: true,
     resume: true,
