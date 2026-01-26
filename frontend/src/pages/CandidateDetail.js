@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, Download, MessageCircle, Calendar, Plus, ExternalLink, Mail, Send } from 'lucide-react';
+import { ArrowLeft, Sparkles, ChevronDown, ChevronUp, FileText, RefreshCw, Eye, Download, MessageCircle, Calendar, Plus, ExternalLink, Mail, Send, Trash2 } from 'lucide-react';
 import { CandidateStorySection } from '../components/candidates/CandidateStorySection';
 import { CandidateResumeSection } from '../components/candidates/CandidateResumeSection';
 import { ReviewPanel } from '../components/candidates/ReviewPanel';
