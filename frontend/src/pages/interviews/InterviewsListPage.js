@@ -209,12 +209,12 @@ export const InterviewsListPage = () => {
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4 text-gray-500" />
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[180px]" data-testid="status-filter">
+                  <SelectTrigger className="w-[200px]" data-testid="status-filter">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">All Status</SelectItem>
-                    <SelectItem value="Awaiting Confirmation">Awaiting Confirmation</SelectItem>
+                    <SelectItem value="Awaiting Candidate Confirmation">Awaiting Confirmation</SelectItem>
                     <SelectItem value="Confirmed">Confirmed</SelectItem>
                     <SelectItem value="Scheduled">Scheduled</SelectItem>
                     <SelectItem value="Completed">Completed</SelectItem>
