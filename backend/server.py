@@ -190,6 +190,7 @@ class ClientUserCreate(BaseModel):
     phone: Optional[str] = None
 
 class ClientUserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
     name: Optional[str] = None
     phone: Optional[str] = None
 
