@@ -2197,9 +2197,12 @@ async def delete_candidate_portal_user(
 async def reset_candidate_portal_password(
     portal_id: str,
     background_tasks: BackgroundTasks,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """Reset password for a candidate portal user and send email (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     from notification_service import send_email
     import secrets
     
