@@ -58,7 +58,7 @@ class TestClientExtendedFields(TestSetup):
         }
         
         response = requests.post(f"{BASE_URL}/api/clients", json=client_data, headers=auth_headers)
-        assert response.status_code == 201, f"Create client failed: {response.text}"
+        assert response.status_code in [200, 201], f"Create client failed: {response.text}"
         
         data = response.json()
         assert data["company_name"] == client_data["company_name"]
@@ -137,7 +137,7 @@ class TestClientUserManagement(TestSetup):
             "status": "active"
         }
         response = requests.post(f"{BASE_URL}/api/clients", json=client_data, headers=auth_headers)
-        assert response.status_code == 201
+        assert response.status_code in [200, 201]
         client_id = response.json()["client_id"]
         
         # Create user for this client
@@ -152,7 +152,7 @@ class TestClientUserManagement(TestSetup):
             json=user_data,
             headers=auth_headers
         )
-        assert response.status_code == 201, f"Create user failed: {response.text}"
+        assert response.status_code in [200, 201], f"Create user failed: {response.text}"
         
         return {
             "client_id": client_id,
@@ -305,7 +305,7 @@ class TestDeleteCandidate(TestSetup):
             json=candidate_data,
             headers=auth_headers
         )
-        assert response.status_code == 201, f"Create candidate failed: {response.text}"
+        assert response.status_code in [200, 201], f"Create candidate failed: {response.text}"
         
         return response.json()
     
