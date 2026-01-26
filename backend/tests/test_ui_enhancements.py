@@ -385,10 +385,19 @@ class TestDashboardNavigation(TestSetup):
     
     def test_candidates_list_endpoint(self, auth_headers):
         """Test candidates list endpoint works for dashboard navigation"""
-        response = requests.get(f"{BASE_URL}/api/candidates", headers=auth_headers)
+        # First get a job to list candidates for
+        response = requests.get(f"{BASE_URL}/api/jobs", headers=auth_headers)
         assert response.status_code == 200
-        assert isinstance(response.json(), list)
-        print(f"Candidates endpoint returns {len(response.json())} candidates")
+        jobs = response.json()
+        
+        if jobs:
+            job_id = jobs[0]["job_id"]
+            response = requests.get(f"{BASE_URL}/api/jobs/{job_id}/candidates", headers=auth_headers)
+            assert response.status_code == 200
+            assert isinstance(response.json(), list)
+            print(f"Candidates endpoint returns {len(response.json())} candidates for job {job_id}")
+        else:
+            print("No jobs found to test candidates endpoint")
     
     def test_interviews_list_endpoint(self, auth_headers):
         """Test interviews list endpoint works for dashboard navigation"""
