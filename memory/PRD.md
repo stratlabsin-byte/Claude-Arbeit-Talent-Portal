@@ -250,11 +250,39 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ---
 
+### Phase 14: UI/UX Enhancements ✅ (Jan 26, 2026)
+**Dashboard Navigation:**
+- Clickable stat cards (Clients, Active Jobs, Candidates, Interviews) navigate to underlying data
+- Interview Pipeline cards (Awaiting, Confirmed, Scheduled, Completed, No Shows, Cancelled) navigate to filtered interview list
+
+**Candidate Management:**
+- Delete candidate button on Candidate Detail page (admin only)
+- Delete confirmation with warning about associated data removal
+
+**Client Management:**
+- Extended client fields: Industry, Website, Phone, Address, City, State, Country, Postal Code, Notes
+- Edit client information via Client Detail page
+- Client User management: Edit (name, phone) and Delete client users
+
+**Backend Enhancements:**
+- Extended `ClientCreate`, `ClientUpdate`, `ClientResponse` models
+- `ClientUserUpdate` model for user editing
+- `PUT /api/clients/{client_id}/users/{user_email}` - Update client user
+- `DELETE /api/clients/{client_id}/users/{user_email}` - Delete client user
+- `UserResponse` model now includes phone and user_id fields
+
+---
+
 ## Upcoming Tasks
 
 ### P0 - Complete Notification System
 - [ ] Trigger notifications on candidate status change (Shortlisted/Not Shortlisted/Maybe)
 - [ ] Trigger notifications when interview is booked (to recruiter, client, candidate)
+
+### P1 - Interview Invitation Flow
+- [ ] Wire up end-to-end interview invitation (UI exists, backend stubs exist)
+- [ ] Google Calendar integration for meeting creation
+- [ ] Automated invite emails with meeting links
 
 ### P1 - Reminder Engine
 - [ ] Email reminders for upcoming interviews
