@@ -2341,9 +2341,11 @@ async def update_client_user(
     client_id: str,
     user_email: str,
     user_data: ClientUserUpdate,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(require_admin_or_recruiter)
 ):
-    """Update a client user's information (name, phone)"""
+    """Update a client user's information (name, phone, email). 
+    If email is changed, sends account setup notification to new email."""
     # Verify client exists
     client = await db.clients.find_one({"client_id": client_id})
     if not client:
@@ -2372,12 +2374,50 @@ async def update_client_user(
             detail="No update data provided"
         )
     
+    # Check if email is being changed
+    email_changed = False
+    new_email = None
+    temp_password = None
+    
+    if "email" in update_data and update_data["email"] != decoded_email:
+        new_email = update_data["email"]
+        # Check if new email already exists
+        existing_user = await db.users.find_one({"email": new_email})
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already in use by another account"
+            )
+        email_changed = True
+        # Generate new temp password and set must_change_password flag
+        temp_password = secrets.token_urlsafe(8)
+        password_hash = hash_password(temp_password)
+        update_data["password_hash"] = password_hash
+        update_data["must_change_password"] = True
+    
     await db.users.update_one(
         {"email": decoded_email, "client_id": client_id},
         {"$set": update_data}
     )
     
-    updated_user = await db.users.find_one({"email": decoded_email}, {"_id": 0, "password_hash": 0})
+    # Fetch the updated user with the correct email
+    final_email = new_email if email_changed else decoded_email
+    updated_user = await db.users.find_one({"email": final_email}, {"_id": 0, "password_hash": 0})
+    
+    # Send notification if email changed
+    if email_changed and new_email and temp_password:
+        frontend_url = os.environ.get('REACT_APP_FRONTEND_URL', 'https://arbeit.co.in')
+        try:
+            background_tasks.add_task(
+                send_client_user_welcome_email,
+                new_email,
+                updated_user.get("name", "User"),
+                client.get("company_name", "Your Company"),
+                temp_password,
+                frontend_url
+            )
+        except Exception as e:
+            print(f"Failed to send welcome email: {e}")
     
     return UserResponse(
         email=updated_user["email"],
