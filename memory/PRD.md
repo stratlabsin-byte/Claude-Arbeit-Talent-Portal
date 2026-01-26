@@ -300,11 +300,6 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - [ ] Trigger notifications on candidate status change (Shortlisted/Not Shortlisted/Maybe)
 - [ ] Trigger notifications when interview is booked (to recruiter, client, candidate)
 
-### P1 - Interview Invitation Flow
-- [ ] Wire up end-to-end interview invitation (UI exists, backend stubs exist)
-- [ ] Google Calendar integration for meeting creation
-- [ ] Automated invite emails with meeting links
-
 ### P1 - Reminder Engine
 - [ ] Email reminders for upcoming interviews
 - [ ] WhatsApp/SMS integration (Twilio via Pica API)
@@ -320,6 +315,10 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 ### P2 - Cleanup
 - [ ] Deprecate public booking page after candidate portal is fully adopted
 - [ ] Remove old `/book/:interviewId/:bookingToken` route
+
+### P2 - Data Quality
+- [ ] Fix interview records missing candidate_name field
+- [ ] Ensure all interview creation properly populates denormalized fields
 
 ---
 
