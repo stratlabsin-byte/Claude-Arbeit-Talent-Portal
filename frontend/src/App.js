@@ -17,6 +17,7 @@ import { CandidatesList } from './pages/CandidatesList';
 import { CandidateDetail } from './pages/CandidateDetail';
 import { CandidateStoryView } from './pages/CandidateStoryView';
 import { AllCandidates } from './pages/AllCandidates';
+import { CandidatePortalManagement } from './pages/CandidatePortalManagement';
 import { InterviewsListPage } from './pages/interviews/InterviewsListPage';
 import { Unauthorized } from './pages/Unauthorized';
 import { Toaster } from './components/ui/sonner';
