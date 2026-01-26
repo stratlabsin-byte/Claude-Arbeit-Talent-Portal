@@ -2302,6 +2302,98 @@ async def create_client_user(
         client_id=client_id
     )
 
+
+@api_router.put("/clients/{client_id}/users/{user_email}", response_model=UserResponse)
+async def update_client_user(
+    client_id: str,
+    user_email: str,
+    user_data: ClientUserUpdate,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Update a client user's information (name, phone)"""
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    # Decode URL-encoded email
+    from urllib.parse import unquote
+    decoded_email = unquote(user_email)
+    
+    # Find the user
+    user = await db.users.find_one({"email": decoded_email, "client_id": client_id})
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found for this client"
+        )
+    
+    # Build update data
+    update_data = user_data.model_dump(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No update data provided"
+        )
+    
+    await db.users.update_one(
+        {"email": decoded_email, "client_id": client_id},
+        {"$set": update_data}
+    )
+    
+    updated_user = await db.users.find_one({"email": decoded_email}, {"_id": 0, "password_hash": 0})
+    
+    return UserResponse(
+        email=updated_user["email"],
+        name=updated_user.get("name", ""),
+        role=updated_user["role"],
+        client_id=updated_user.get("client_id")
+    )
+
+
+@api_router.delete("/clients/{client_id}/users/{user_email}")
+async def delete_client_user(
+    client_id: str,
+    user_email: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Remove a user from a client"""
+    # Verify client exists
+    client = await db.clients.find_one({"client_id": client_id})
+    if not client:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found"
+        )
+    
+    # Decode URL-encoded email
+    from urllib.parse import unquote
+    decoded_email = unquote(user_email)
+    
+    # Find the user
+    user = await db.users.find_one({"email": decoded_email, "client_id": client_id})
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found for this client"
+        )
+    
+    # Don't allow deleting yourself
+    if decoded_email == current_user["email"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete your own account"
+        )
+    
+    # Delete the user
+    await db.users.delete_one({"email": decoded_email, "client_id": client_id})
+    
+    return {"message": f"User {decoded_email} removed successfully"}
+
+
 # ============ JOB REQUIREMENTS (Phase 3) ============
 
 @api_router.post("/jobs", response_model=JobResponse)
