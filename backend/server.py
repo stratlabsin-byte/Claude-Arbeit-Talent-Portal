@@ -28,7 +28,8 @@ from notification_service import (
     send_email,
     get_new_job_email_template,
     get_candidate_status_change_email_template,
-    get_interview_booked_email_template
+    get_interview_booked_email_template,
+    send_client_user_welcome_email
 )
 
 ROOT_DIR = Path(__file__).parent
