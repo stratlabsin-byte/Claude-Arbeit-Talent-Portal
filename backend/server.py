@@ -2257,7 +2257,14 @@ async def list_client_users(
         {"_id": 0, "password_hash": 0}
     ).to_list(1000)
     
-    return [UserResponse(**user) for user in users]
+    return [UserResponse(
+        email=user.get("email"),
+        name=user.get("name", ""),
+        role=user.get("role"),
+        client_id=user.get("client_id"),
+        phone=user.get("phone"),
+        user_id=user.get("user_id")
+    ) for user in users]
 
 @api_router.post("/clients/{client_id}/users", response_model=UserResponse)
 async def create_client_user(
