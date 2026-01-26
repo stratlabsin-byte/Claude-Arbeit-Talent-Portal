@@ -218,32 +218,56 @@ export const AdminDashboard = () => {
             </CardHeader>
             <CardContent className="p-6">
               <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-                <div className="text-center p-3 bg-amber-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-amber-50 rounded-lg cursor-pointer hover:bg-amber-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=Awaiting Confirmation')}
+                  data-testid="pipeline-awaiting"
+                >
                   <Clock className="h-6 w-6 mx-auto mb-1 text-amber-600" />
                   <p className="text-2xl font-bold text-amber-800">{stats.interviews.awaiting_confirmation}</p>
                   <p className="text-xs text-gray-600">Awaiting</p>
                 </div>
-                <div className="text-center p-3 bg-blue-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-blue-50 rounded-lg cursor-pointer hover:bg-blue-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=Confirmed')}
+                  data-testid="pipeline-confirmed"
+                >
                   <CheckCircle className="h-6 w-6 mx-auto mb-1 text-blue-600" />
                   <p className="text-2xl font-bold text-blue-800">{stats.interviews.confirmed}</p>
                   <p className="text-xs text-gray-600">Confirmed</p>
                 </div>
-                <div className="text-center p-3 bg-green-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-green-50 rounded-lg cursor-pointer hover:bg-green-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=Scheduled')}
+                  data-testid="pipeline-scheduled"
+                >
                   <Calendar className="h-6 w-6 mx-auto mb-1 text-green-600" />
                   <p className="text-2xl font-bold text-green-800">{stats.interviews.scheduled}</p>
                   <p className="text-xs text-gray-600">Scheduled</p>
                 </div>
-                <div className="text-center p-3 bg-teal-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-teal-50 rounded-lg cursor-pointer hover:bg-teal-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=Completed')}
+                  data-testid="pipeline-completed"
+                >
                   <CheckCircle className="h-6 w-6 mx-auto mb-1 text-teal-600" />
                   <p className="text-2xl font-bold text-teal-800">{stats.interviews.completed}</p>
                   <p className="text-xs text-gray-600">Completed</p>
                 </div>
-                <div className="text-center p-3 bg-red-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-red-50 rounded-lg cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=No Show')}
+                  data-testid="pipeline-noshows"
+                >
                   <XCircle className="h-6 w-6 mx-auto mb-1 text-red-600" />
                   <p className="text-2xl font-bold text-red-800">{stats.interviews.no_shows}</p>
                   <p className="text-xs text-gray-600">No Shows</p>
                 </div>
-                <div className="text-center p-3 bg-gray-50 rounded-lg">
+                <div 
+                  className="text-center p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews?status=Cancelled')}
+                  data-testid="pipeline-cancelled"
+                >
                   <XCircle className="h-6 w-6 mx-auto mb-1 text-gray-600" />
                   <p className="text-2xl font-bold text-gray-800">{stats.interviews.cancelled}</p>
                   <p className="text-xs text-gray-600">Cancelled</p>
