@@ -164,12 +164,12 @@ export const InterviewsListPage = () => {
             <CardContent className="p-4">
               <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
                 {[
-                  { status: 'Awaiting Confirmation', count: pipelineStats.awaiting_confirmation, color: 'amber' },
-                  { status: 'Confirmed', count: pipelineStats.confirmed, color: 'blue' },
-                  { status: 'Scheduled', count: pipelineStats.scheduled, color: 'green' },
-                  { status: 'Completed', count: pipelineStats.completed, color: 'teal' },
-                  { status: 'No Show', count: pipelineStats.no_shows, color: 'red' },
-                  { status: 'Cancelled', count: pipelineStats.cancelled, color: 'gray' }
+                  { status: 'Awaiting Candidate Confirmation', count: pipelineStats.awaiting_confirmation, color: 'amber', label: 'Awaiting' },
+                  { status: 'Confirmed', count: pipelineStats.confirmed, color: 'blue', label: 'Confirmed' },
+                  { status: 'Scheduled', count: pipelineStats.scheduled, color: 'green', label: 'Scheduled' },
+                  { status: 'Completed', count: pipelineStats.completed, color: 'teal', label: 'Completed' },
+                  { status: 'No Show', count: pipelineStats.no_shows, color: 'red', label: 'No Show' },
+                  { status: 'Cancelled', count: pipelineStats.cancelled, color: 'gray', label: 'Cancelled' }
                 ].map(item => (
                   <div 
                     key={item.status}
@@ -181,7 +181,7 @@ export const InterviewsListPage = () => {
                     onClick={() => setStatusFilter(statusFilter === item.status ? 'ALL' : item.status)}
                   >
                     <p className={`text-xl font-bold text-${item.color}-800`}>{item.count}</p>
-                    <p className="text-xs text-gray-600">{item.status.replace('Awaiting Confirmation', 'Awaiting')}</p>
+                    <p className="text-xs text-gray-600">{item.label}</p>
                   </div>
                 ))}
               </div>
