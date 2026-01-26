@@ -320,12 +320,8 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ## Upcoming Tasks
 
-### P0 - Complete Notification System
-- [ ] Trigger notifications on candidate status change (Shortlisted/Not Shortlisted/Maybe)
-- [ ] Trigger notifications when interview is booked (to recruiter, client, candidate)
-
 ### P1 - Reminder Engine
-- [ ] Email reminders for upcoming interviews
+- [ ] Email reminders for upcoming interviews (24h, 2h before)
 - [ ] WhatsApp/SMS integration (Twilio via Pica API)
 - [ ] Automated no-show detection
 
