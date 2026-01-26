@@ -104,7 +104,7 @@ export const AllCandidates = () => {
         <div className="container mx-auto flex justify-between items-center max-w-7xl">
           <div className="flex items-center gap-4">
             <Button
-              onClick={() => navigate(user?.role === 'admin' ? '/admin' : user?.role === 'client_user' ? '/client-dashboard' : '/recruiter')}
+              onClick={() => navigate('/dashboard')}
               variant="ghost"
               className="text-white hover:bg-white/10"
               data-testid="back-button"
