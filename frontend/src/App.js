@@ -157,6 +157,14 @@ function App() {
               }
             />
             <Route
+              path="/interviews"
+              element={
+                <ProtectedRoute>
+                  <InterviewsListPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/jobs/:jobId/candidates"
               element={
                 <ProtectedRoute>
