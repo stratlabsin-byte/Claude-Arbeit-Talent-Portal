@@ -292,6 +292,30 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Interview status automatically updated to "Scheduled" when invite sent
 - Meeting link, calendar event ID, and calendar link stored in interview record
 
+### Phase 16: Candidate Portal Management & Notification System ✅ (Jan 26, 2026)
+**Candidate Portal Admin Features:**
+- New "Portal Users" management page for admins/recruiters
+- View all portal users with status, contact info, company details
+- Create new portal users with automatic welcome email + temp password
+- Edit user details (name, phone, company, LinkedIn, status)
+- Reset password and send email notification
+- Delete portal users
+- Stats cards: Active Users, Pending Password Change, Inactive Users
+
+**Backend Endpoints Added:**
+- `GET /api/admin/candidate-portal-users` - List all portal users
+- `GET /api/admin/candidate-portal-users/{id}` - Get single user
+- `POST /api/admin/candidate-portal-users` - Create portal user
+- `PUT /api/admin/candidate-portal-users/{id}` - Update portal user
+- `DELETE /api/admin/candidate-portal-users/{id}` - Delete portal user
+- `POST /api/admin/candidate-portal-users/{id}/reset-password` - Reset password
+
+**P0 Notification System:**
+- Automatic notifications on candidate status change to recruiters/admins
+- Automatic notifications on interview booking to recruiters, clients, and admins
+- In-app notifications stored in database
+- Email notifications via Pica API
+
 ---
 
 ## Upcoming Tasks
