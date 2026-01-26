@@ -76,6 +76,8 @@ class UserResponse(BaseModel):
     name: str
     role: str
     client_id: Optional[str] = None
+    phone: Optional[str] = None
+    user_id: Optional[str] = None
 
 class TokenResponse(BaseModel):
     access_token: str
