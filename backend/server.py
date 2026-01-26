@@ -2364,7 +2364,9 @@ async def update_client_user(
         email=updated_user["email"],
         name=updated_user.get("name", ""),
         role=updated_user["role"],
-        client_id=updated_user.get("client_id")
+        client_id=updated_user.get("client_id"),
+        phone=updated_user.get("phone"),
+        user_id=updated_user.get("user_id")
     )
 
 
