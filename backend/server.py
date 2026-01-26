@@ -1518,6 +1518,49 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@api_router.post("/auth/change-password")
+async def change_password(
+    request: ChangePasswordRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change password for the current user (works for all user types including client_user)"""
+    # Get the full user document
+    user = await db.users.find_one({"email": current_user["email"]})
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    # Verify current password
+    if not verify_password(request.current_password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect"
+        )
+    
+    # Hash the new password
+    new_password_hash = hash_password(request.new_password)
+    
+    # Update password and clear must_change_password flag
+    await db.users.update_one(
+        {"email": current_user["email"]},
+        {
+            "$set": {
+                "password_hash": new_password_hash,
+                "must_change_password": False
+            }
+        }
+    )
+    
+    return {"message": "Password changed successfully"}
+
+
 # ============ CANDIDATE PORTAL AUTHENTICATION ============
 
 @api_router.post("/candidate-portal/register", response_model=CandidatePortalResponse)
