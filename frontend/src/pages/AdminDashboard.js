@@ -102,24 +102,40 @@ export const AdminDashboard = () => {
                 </p>
               </div>
 
-              {/* Quick Stats */}
+              {/* Quick Stats - Clickable */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-                <div className="bg-blue-50 rounded-lg p-4 text-center">
+                <div 
+                  className="bg-blue-50 rounded-lg p-4 text-center cursor-pointer hover:bg-blue-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/clients')}
+                  data-testid="stats-clients"
+                >
                   <Users className="h-8 w-8 mx-auto mb-2 text-blue-600" />
                   <p className="text-2xl font-bold text-blue-900">{stats.clients}</p>
                   <p className="text-sm text-gray-600">Clients</p>
                 </div>
-                <div className="bg-teal-50 rounded-lg p-4 text-center">
+                <div 
+                  className="bg-teal-50 rounded-lg p-4 text-center cursor-pointer hover:bg-teal-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/jobs')}
+                  data-testid="stats-jobs"
+                >
                   <Briefcase className="h-8 w-8 mx-auto mb-2 text-teal-600" />
                   <p className="text-2xl font-bold text-teal-900">{stats.jobs}</p>
                   <p className="text-sm text-gray-600">Active Jobs</p>
                 </div>
-                <div className="bg-purple-50 rounded-lg p-4 text-center">
+                <div 
+                  className="bg-purple-50 rounded-lg p-4 text-center cursor-pointer hover:bg-purple-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/candidates')}
+                  data-testid="stats-candidates"
+                >
                   <FileText className="h-8 w-8 mx-auto mb-2 text-purple-600" />
                   <p className="text-2xl font-bold text-purple-900">{stats.candidates}</p>
                   <p className="text-sm text-gray-600">Candidates</p>
                 </div>
-                <div className="bg-amber-50 rounded-lg p-4 text-center">
+                <div 
+                  className="bg-amber-50 rounded-lg p-4 text-center cursor-pointer hover:bg-amber-100 hover:shadow-md transition-all"
+                  onClick={() => navigate('/interviews')}
+                  data-testid="stats-interviews"
+                >
                   <Calendar className="h-8 w-8 mx-auto mb-2 text-amber-600" />
                   <p className="text-2xl font-bold text-amber-900">{stats.interviews?.total_interviews || 0}</p>
                   <p className="text-sm text-gray-600">Interviews</p>
