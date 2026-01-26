@@ -1755,6 +1755,353 @@ async def change_candidate_password(
     return {"message": "Password changed successfully"}
 
 
+# ============ ADMIN: CANDIDATE PORTAL MANAGEMENT ============
+
+class CandidatePortalAdminResponse(BaseModel):
+    """Admin view of candidate portal user"""
+    candidate_portal_id: str
+    email: str
+    name: str
+    phone: str
+    linkedin_url: Optional[str] = None
+    current_company: Optional[str] = None
+    experience_years: Optional[int] = None
+    created_at: str
+    must_change_password: bool = False
+    linked_candidate_id: Optional[str] = None
+    status: Optional[str] = "active"
+
+
+class CandidatePortalCreateByAdmin(BaseModel):
+    """Admin create candidate portal user"""
+    email: EmailStr
+    name: str
+    phone: str
+    linkedin_url: Optional[str] = None
+    current_company: Optional[str] = None
+    experience_years: Optional[int] = None
+    link_to_candidate_id: Optional[str] = None
+    send_welcome_email: bool = True
+
+
+class CandidatePortalUpdateByAdmin(BaseModel):
+    """Admin update candidate portal user"""
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    current_company: Optional[str] = None
+    experience_years: Optional[int] = None
+    status: Optional[str] = None
+
+
+@api_router.get("/admin/candidate-portal-users", response_model=list[CandidatePortalAdminResponse])
+async def list_candidate_portal_users(
+    search: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """List all candidate portal users (Admin/Recruiter only)"""
+    query = {}
+    
+    if search:
+        query["$or"] = [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"email": {"$regex": search, "$options": "i"}},
+            {"phone": {"$regex": search, "$options": "i"}}
+        ]
+    
+    if status and status != "all":
+        query["status"] = status
+    
+    users = await db.candidate_portal_users.find(
+        query,
+        {"_id": 0, "password_hash": 0}
+    ).sort("created_at", -1).to_list(500)
+    
+    return [CandidatePortalAdminResponse(
+        candidate_portal_id=u["candidate_portal_id"],
+        email=u["email"],
+        name=u["name"],
+        phone=u.get("phone", ""),
+        linkedin_url=u.get("linkedin_url"),
+        current_company=u.get("current_company"),
+        experience_years=u.get("experience_years"),
+        created_at=u["created_at"],
+        must_change_password=u.get("must_change_password", False),
+        linked_candidate_id=u.get("linked_candidate_id"),
+        status=u.get("status", "active")
+    ) for u in users]
+
+
+@api_router.get("/admin/candidate-portal-users/{portal_id}", response_model=CandidatePortalAdminResponse)
+async def get_candidate_portal_user(
+    portal_id: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Get a specific candidate portal user (Admin/Recruiter only)"""
+    user = await db.candidate_portal_users.find_one(
+        {"candidate_portal_id": portal_id},
+        {"_id": 0, "password_hash": 0}
+    )
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="Candidate portal user not found")
+    
+    return CandidatePortalAdminResponse(
+        candidate_portal_id=user["candidate_portal_id"],
+        email=user["email"],
+        name=user["name"],
+        phone=user.get("phone", ""),
+        linkedin_url=user.get("linkedin_url"),
+        current_company=user.get("current_company"),
+        experience_years=user.get("experience_years"),
+        created_at=user["created_at"],
+        must_change_password=user.get("must_change_password", False),
+        linked_candidate_id=user.get("linked_candidate_id"),
+        status=user.get("status", "active")
+    )
+
+
+@api_router.post("/admin/candidate-portal-users", response_model=CandidatePortalAdminResponse)
+async def create_candidate_portal_user_by_admin(
+    user_data: CandidatePortalCreateByAdmin,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Create a candidate portal user (Admin/Recruiter only)"""
+    from notification_service import send_email, get_candidate_selection_email_template
+    import secrets
+    
+    # Check if email already exists
+    existing = await db.candidate_portal_users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A candidate portal user with this email already exists"
+        )
+    
+    # Generate temp password
+    temp_password = secrets.token_urlsafe(8)
+    password_hash = hash_password(temp_password)
+    
+    candidate_portal_id = f"cp_{uuid.uuid4().hex[:12]}"
+    now = datetime.now(timezone.utc).isoformat()
+    
+    user_doc = {
+        "candidate_portal_id": candidate_portal_id,
+        "email": user_data.email,
+        "name": user_data.name,
+        "phone": user_data.phone,
+        "linkedin_url": user_data.linkedin_url,
+        "current_company": user_data.current_company,
+        "experience_years": user_data.experience_years,
+        "password_hash": password_hash,
+        "must_change_password": True,
+        "status": "active",
+        "linked_candidate_id": user_data.link_to_candidate_id,
+        "created_at": now,
+        "created_by": current_user["email"]
+    }
+    
+    await db.candidate_portal_users.insert_one(user_doc)
+    
+    # Link to candidate if specified
+    if user_data.link_to_candidate_id:
+        await db.candidates.update_one(
+            {"candidate_id": user_data.link_to_candidate_id},
+            {"$set": {"candidate_portal_id": candidate_portal_id}}
+        )
+    
+    # Send welcome email
+    if user_data.send_welcome_email:
+        frontend_url = os.environ.get('REACT_APP_FRONTEND_URL', '')
+        
+        # Create a simple welcome email
+        subject = "Welcome to Arbeit Talent Portal - Your Account is Ready"
+        body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0; text-align: center; }}
+                .content {{ background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; }}
+                .credentials {{ background: #1e293b; color: white; padding: 15px; border-radius: 8px; margin: 15px 0; }}
+                .cred-label {{ color: #94a3b8; font-size: 12px; }}
+                .cred-value {{ font-family: monospace; background: #334155; padding: 8px; border-radius: 4px; margin: 5px 0 15px 0; }}
+                .warning {{ background: #fef3c7; border-left: 4px solid #f59e0b; padding: 10px; margin: 15px 0; }}
+                .btn {{ background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>Welcome to Arbeit Talent Portal</h1>
+                </div>
+                <div class="content">
+                    <p>Dear {user_data.name},</p>
+                    <p>Your candidate portal account has been created. You can now log in to view and manage your interview schedules.</p>
+                    
+                    <div class="credentials">
+                        <div class="cred-label">Portal URL</div>
+                        <div class="cred-value">{frontend_url}/candidate/login</div>
+                        <div class="cred-label">Email / Username</div>
+                        <div class="cred-value">{user_data.email}</div>
+                        <div class="cred-label">Temporary Password</div>
+                        <div class="cred-value">{temp_password}</div>
+                    </div>
+                    
+                    <div class="warning">
+                        <strong>Important:</strong> You will be required to change your password on first login.
+                    </div>
+                    
+                    <p style="text-align: center;">
+                        <a href="{frontend_url}/candidate/login" class="btn">Login to Portal</a>
+                    </p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        background_tasks.add_task(send_email, user_data.email, subject, body)
+    
+    return CandidatePortalAdminResponse(
+        candidate_portal_id=candidate_portal_id,
+        email=user_data.email,
+        name=user_data.name,
+        phone=user_data.phone,
+        linkedin_url=user_data.linkedin_url,
+        current_company=user_data.current_company,
+        experience_years=user_data.experience_years,
+        created_at=now,
+        must_change_password=True,
+        linked_candidate_id=user_data.link_to_candidate_id,
+        status="active"
+    )
+
+
+@api_router.put("/admin/candidate-portal-users/{portal_id}", response_model=CandidatePortalAdminResponse)
+async def update_candidate_portal_user_by_admin(
+    portal_id: str,
+    user_data: CandidatePortalUpdateByAdmin,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Update a candidate portal user (Admin/Recruiter only)"""
+    user = await db.candidate_portal_users.find_one({"candidate_portal_id": portal_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="Candidate portal user not found")
+    
+    update_data = user_data.model_dump(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No update data provided")
+    
+    await db.candidate_portal_users.update_one(
+        {"candidate_portal_id": portal_id},
+        {"$set": update_data}
+    )
+    
+    updated = await db.candidate_portal_users.find_one(
+        {"candidate_portal_id": portal_id},
+        {"_id": 0, "password_hash": 0}
+    )
+    
+    return CandidatePortalAdminResponse(
+        candidate_portal_id=updated["candidate_portal_id"],
+        email=updated["email"],
+        name=updated["name"],
+        phone=updated.get("phone", ""),
+        linkedin_url=updated.get("linkedin_url"),
+        current_company=updated.get("current_company"),
+        experience_years=updated.get("experience_years"),
+        created_at=updated["created_at"],
+        must_change_password=updated.get("must_change_password", False),
+        linked_candidate_id=updated.get("linked_candidate_id"),
+        status=updated.get("status", "active")
+    )
+
+
+@api_router.delete("/admin/candidate-portal-users/{portal_id}")
+async def delete_candidate_portal_user(
+    portal_id: str,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Delete a candidate portal user (Admin/Recruiter only)"""
+    user = await db.candidate_portal_users.find_one({"candidate_portal_id": portal_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="Candidate portal user not found")
+    
+    # Remove link from candidate if exists
+    await db.candidates.update_many(
+        {"candidate_portal_id": portal_id},
+        {"$unset": {"candidate_portal_id": ""}}
+    )
+    
+    # Delete the portal user
+    await db.candidate_portal_users.delete_one({"candidate_portal_id": portal_id})
+    
+    return {"message": f"Candidate portal user {user['email']} deleted successfully"}
+
+
+@api_router.post("/admin/candidate-portal-users/{portal_id}/reset-password")
+async def reset_candidate_portal_password(
+    portal_id: str,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(require_admin_or_recruiter)
+):
+    """Reset password for a candidate portal user and send email (Admin/Recruiter only)"""
+    from notification_service import send_email
+    import secrets
+    
+    user = await db.candidate_portal_users.find_one({"candidate_portal_id": portal_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="Candidate portal user not found")
+    
+    # Generate new temp password
+    temp_password = secrets.token_urlsafe(8)
+    password_hash = hash_password(temp_password)
+    
+    await db.candidate_portal_users.update_one(
+        {"candidate_portal_id": portal_id},
+        {"$set": {"password_hash": password_hash, "must_change_password": True}}
+    )
+    
+    # Send email with new password
+    frontend_url = os.environ.get('REACT_APP_FRONTEND_URL', '')
+    subject = "Arbeit Talent Portal - Password Reset"
+    body = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: #1e3a8a; color: white; padding: 20px; text-align: center; }}
+            .content {{ background: #f8fafc; padding: 20px; }}
+            .password {{ background: #1e293b; color: white; padding: 15px; font-family: monospace; border-radius: 8px; text-align: center; font-size: 18px; margin: 15px 0; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header"><h2>Password Reset</h2></div>
+            <div class="content">
+                <p>Dear {user['name']},</p>
+                <p>Your password has been reset. Please use the new temporary password below to log in:</p>
+                <div class="password">{temp_password}</div>
+                <p>You will be required to change this password on your next login.</p>
+                <p><a href="{frontend_url}/candidate/login">Click here to login</a></p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    background_tasks.add_task(send_email, user['email'], subject, body)
+    
+    return {"message": f"Password reset email sent to {user['email']}"}
+
+
 @api_router.post("/candidates/{candidate_id}/send-selection-notification")
 async def send_selection_notification(
     candidate_id: str,
