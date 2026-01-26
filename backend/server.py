@@ -84,6 +84,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str
     user: UserResponse
+    must_change_password: Optional[bool] = False
 
 class UserInDB(BaseModel):
     email: str
