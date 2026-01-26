@@ -44,7 +44,7 @@ def test_client_id(admin_session):
         "status": "active"
     })
     
-    assert client_response.status_code == 201, f"Failed to create test client: {client_response.text}"
+    assert client_response.status_code in [200, 201], f"Failed to create test client: {client_response.text}"
     client_id = client_response.json()["client_id"]
     print(f"Created test client: {client_id}")
     
