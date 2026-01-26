@@ -49,6 +49,140 @@ JWT_EXPIRATION_HOURS = 24
 # Security
 security = HTTPBearer()
 
+
+# ============ NOTIFICATION HELPER FUNCTIONS ============
+
+async def send_candidate_status_change_notification(
+    candidate_id: str,
+    old_status: str,
+    new_status: str,
+    changed_by: str
+):
+    """Send notification when candidate status changes"""
+    try:
+        # Get candidate details
+        candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+        if not candidate:
+            return
+        
+        # Get job and client details
+        job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+        if not job:
+            return
+            
+        client_doc = await db.clients.find_one({"client_id": job["client_id"]}, {"_id": 0})
+        if not client_doc:
+            return
+        
+        # Generate email content
+        subject, body = get_candidate_status_change_email_template(
+            candidate=candidate,
+            job=job,
+            client=client_doc,
+            new_status=new_status,
+            changed_by=changed_by
+        )
+        
+        # Get recruiters to notify
+        recruiters = await db.users.find(
+            {"role": {"$in": ["admin", "recruiter"]}},
+            {"_id": 0, "email": 1}
+        ).to_list(100)
+        
+        # Send to each recruiter
+        for recruiter in recruiters:
+            await send_email(recruiter["email"], subject, body)
+        
+        # Create in-app notification
+        notification_doc = {
+            "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+            "type": "candidate_status_change",
+            "title": f"Candidate Status Changed: {candidate.get('name', 'Unknown')}",
+            "message": f"Status changed from {old_status} to {new_status} by {changed_by}",
+            "entity_type": "candidate",
+            "entity_id": candidate_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "read": False,
+            "recipients": ["admin", "recruiter"]
+        }
+        await db.notifications.insert_one(notification_doc)
+        
+    except Exception as e:
+        print(f"Failed to send status change notification: {e}")
+
+
+async def send_interview_booking_notification(
+    interview_id: str,
+    candidate_id: str,
+    slot_time: str,
+    booked_by: str
+):
+    """Send notification when interview slot is booked"""
+    try:
+        # Get interview details
+        interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+        if not interview:
+            return
+        
+        # Get candidate details
+        candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+        if not candidate:
+            return
+        
+        # Get job and client details
+        job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+        if not job:
+            return
+            
+        client_doc = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0})
+        if not client_doc:
+            return
+        
+        # Generate email content
+        subject, body = get_interview_booked_email_template(
+            interview=interview,
+            candidate=candidate,
+            job=job,
+            client=client_doc,
+            slot_time=slot_time
+        )
+        
+        # Get recruiters to notify
+        recruiters = await db.users.find(
+            {"role": {"$in": ["admin", "recruiter"]}},
+            {"_id": 0, "email": 1}
+        ).to_list(100)
+        
+        # Send to each recruiter
+        for recruiter in recruiters:
+            await send_email(recruiter["email"], subject, body)
+        
+        # Get client users to notify
+        client_users = await db.users.find(
+            {"role": "client_user", "client_id": interview["client_id"]},
+            {"_id": 0, "email": 1}
+        ).to_list(100)
+        
+        for client_user in client_users:
+            await send_email(client_user["email"], subject, body)
+        
+        # Create in-app notification
+        notification_doc = {
+            "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+            "type": "interview_booked",
+            "title": f"Interview Booked: {candidate.get('name', 'Unknown')}",
+            "message": f"Interview scheduled for {slot_time}",
+            "entity_type": "interview",
+            "entity_id": interview_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "read": False,
+            "recipients": ["admin", "recruiter", interview["client_id"]]
+        }
+        await db.notifications.insert_one(notification_doc)
+        
+    except Exception as e:
+        print(f"Failed to send interview booking notification: {e}")
+
 # Create the main app
 app = FastAPI()
 
