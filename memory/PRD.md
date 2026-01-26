@@ -262,14 +262,35 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 **Client Management:**
 - Extended client fields: Industry, Website, Phone, Address, City, State, Country, Postal Code, Notes
 - Edit client information via Client Detail page
-- Client User management: Edit (name, phone) and Delete client users
+- Client User management: Edit (name, phone, email) and Delete client users
+- **Email change triggers automatic welcome email with new temp password**
+
+**Client User Onboarding:**
+- Welcome email with login credentials sent on user creation
+- Temporary password with mandatory change on first login
+- Password Change Required dialog on login page
+- Email change triggers new account setup email
+
+**Interview Pipeline:**
+- Fixed status filter values to match backend (Awaiting Candidate Confirmation)
+- Back to Dashboard navigation fixed on all pages
 
 **Backend Enhancements:**
 - Extended `ClientCreate`, `ClientUpdate`, `ClientResponse` models
-- `ClientUserUpdate` model for user editing
-- `PUT /api/clients/{client_id}/users/{user_email}` - Update client user
+- `ClientUserUpdate` model with email field for user editing
+- `PUT /api/clients/{client_id}/users/{user_email}` - Update client user (including email)
 - `DELETE /api/clients/{client_id}/users/{user_email}` - Delete client user
+- `POST /api/auth/change-password` - Password change endpoint
 - `UserResponse` model now includes phone and user_id fields
+- Login response includes `must_change_password` flag
+
+### Phase 15: Interview Invitation Flow ✅ (Jan 26, 2026)
+**Complete End-to-End Implementation:**
+- Send interview invitation endpoint (`POST /api/interviews/{id}/send-invite`)
+- Google Calendar integration via Pica API for auto-creating events with Google Meet links
+- Professional interview invitation email template
+- Interview status automatically updated to "Scheduled" when invite sent
+- Meeting link, calendar event ID, and calendar link stored in interview record
 
 ---
 
