@@ -5633,6 +5633,7 @@ async def update_interview(
 async def book_interview_slot(
     interview_id: str,
     slot_selection: CandidateSlotSelection,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(get_current_user)
 ):
     """Candidate books an interview slot"""
@@ -5709,6 +5710,17 @@ async def book_interview_slot(
             "confirmed": slot_selection.confirmed
         }
     )
+    
+    # Send notification if confirmed
+    if slot_selection.confirmed:
+        slot_time = selected_slot.get("start_time", "TBD")
+        background_tasks.add_task(
+            send_interview_booking_notification,
+            interview_id=interview_id,
+            candidate_id=interview["candidate_id"],
+            slot_time=slot_time,
+            booked_by=current_user["email"]
+        )
     
     return await get_interview(interview_id, current_user)
 
