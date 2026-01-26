@@ -57,7 +57,7 @@ export const ClientDetail = () => {
     postal_code: '',
     notes: ''
   });
-  const [editUserData, setEditUserData] = useState({ name: '', phone: '' });
+  const [editUserData, setEditUserData] = useState({ name: '', phone: '', email: '' });
 
   useEffect(() => {
     fetchClientDetails();
