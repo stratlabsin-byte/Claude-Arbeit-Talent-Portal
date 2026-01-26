@@ -166,6 +166,14 @@ function App() {
               }
             />
             <Route
+              path="/candidate-portal-management"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'recruiter']}>
+                  <CandidatePortalManagement />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/jobs/:jobId/candidates"
               element={
                 <ProtectedRoute>
