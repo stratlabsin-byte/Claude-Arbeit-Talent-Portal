@@ -2204,7 +2204,16 @@ async def update_client(
         company_name=updated_client["company_name"],
         status=updated_client["status"],
         created_at=updated_client["created_at"],
-        user_count=user_count
+        user_count=user_count,
+        industry=updated_client.get("industry"),
+        website=updated_client.get("website"),
+        phone=updated_client.get("phone"),
+        address=updated_client.get("address"),
+        city=updated_client.get("city"),
+        state=updated_client.get("state"),
+        country=updated_client.get("country"),
+        postal_code=updated_client.get("postal_code"),
+        notes=updated_client.get("notes")
     )
 
 @api_router.patch("/clients/{client_id}/disable")
