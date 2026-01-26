@@ -787,3 +787,133 @@ Company: {client.get('company_name', 'Company')}
     except Exception as e:
         logger.error(f"Failed to create calendar event: {e}")
         return {"success": False, "error": str(e)}
+
+
+
+# ============ CLIENT USER EMAIL TEMPLATES ============
+
+def get_client_user_welcome_email_template(
+    name: str,
+    company_name: str,
+    login_email: str,
+    temp_password: str,
+    portal_url: str
+) -> tuple:
+    """Generate welcome email for new client users with login credentials"""
+    
+    subject = f"Welcome to Arbeit Talent Portal - Your {company_name} Account"
+    
+    body = f"""
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; background-color: #f4f4f4; margin: 0; padding: 0; }}
+    .container {{ max-width: 600px; margin: 30px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }}
+    .header {{ background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: white; padding: 30px; text-align: center; }}
+    .header h1 {{ margin: 0; font-size: 24px; }}
+    .header p {{ margin: 10px 0 0 0; opacity: 0.9; }}
+    .content {{ padding: 30px; }}
+    .credentials-box {{ background: #1e293b; color: white; padding: 20px; border-radius: 8px; margin: 20px 0; }}
+    .credential-item {{ margin: 12px 0; }}
+    .credential-label {{ color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }}
+    .credential-value {{ font-size: 16px; font-weight: bold; color: #fff; background: #334155; padding: 10px 12px; border-radius: 4px; margin-top: 5px; font-family: 'Courier New', monospace; word-break: break-all; }}
+    .warning {{ background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 0 8px 8px 0; color: #92400e; }}
+    .cta-button {{ background: #3b82f6; color: white !important; padding: 15px 30px; text-decoration: none; border-radius: 8px; display: inline-block; margin: 20px 0; font-weight: bold; font-size: 16px; text-align: center; }}
+    .features {{ background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0; }}
+    .feature {{ display: flex; align-items: flex-start; margin: 12px 0; }}
+    .feature-icon {{ width: 24px; height: 24px; background: #3b82f6; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-right: 12px; flex-shrink: 0; }}
+    .footer {{ text-align: center; padding: 20px; color: #64748b; font-size: 12px; background: #f8fafc; }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Welcome to Arbeit Talent Portal</h1>
+      <p>Your account for {company_name} is ready</p>
+    </div>
+    
+    <div class="content">
+      <p>Dear <strong>{name}</strong>,</p>
+      
+      <p>Your account has been created on the Arbeit Talent Portal. You can now access the platform to review candidates, manage job requirements, and schedule interviews for <strong>{company_name}</strong>.</p>
+      
+      <div class="credentials-box">
+        <div class="credential-item">
+          <div class="credential-label">Portal URL</div>
+          <div class="credential-value">{portal_url}/login</div>
+        </div>
+        <div class="credential-item">
+          <div class="credential-label">Email / Login ID</div>
+          <div class="credential-value">{login_email}</div>
+        </div>
+        <div class="credential-item">
+          <div class="credential-label">Temporary Password</div>
+          <div class="credential-value">{temp_password}</div>
+        </div>
+      </div>
+      
+      <div class="warning">
+        <strong>⚠️ Important Security Notice:</strong><br>
+        You will be required to change your password upon first login. Please use a strong, unique password to secure your account.
+      </div>
+      
+      <div style="text-align: center;">
+        <a href="{portal_url}/login" class="cta-button">Login to Portal</a>
+      </div>
+      
+      <div class="features">
+        <h4 style="margin-top: 0; color: #1e3a8a;">What you can do on the portal:</h4>
+        <div class="feature">
+          <span class="feature-icon">✓</span>
+          <span>Review candidate profiles and AI-generated stories</span>
+        </div>
+        <div class="feature">
+          <span class="feature-icon">✓</span>
+          <span>Approve, shortlist, or reject candidates</span>
+        </div>
+        <div class="feature">
+          <span class="feature-icon">✓</span>
+          <span>Schedule and manage interviews</span>
+        </div>
+        <div class="feature">
+          <span class="feature-icon">✓</span>
+          <span>Track the status of your job requirements</span>
+        </div>
+      </div>
+      
+      <p>If you have any questions or need assistance, please contact your administrator.</p>
+      
+      <p>Best regards,<br><strong>Arbeit Talent Portal Team</strong></p>
+    </div>
+    
+    <div class="footer">
+      <p>This is an automated message from Arbeit Talent Portal</p>
+      <p>© {datetime.now().year} Arbeit. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+    """
+    
+    return subject, body
+
+
+async def send_client_user_welcome_email(
+    email: str,
+    name: str,
+    company_name: str,
+    temp_password: str,
+    portal_url: str
+) -> dict:
+    """Send welcome email to new client user with login credentials"""
+    subject, body = get_client_user_welcome_email_template(
+        name=name,
+        company_name=company_name,
+        login_email=email,
+        temp_password=temp_password,
+        portal_url=portal_url
+    )
+    
+    return await send_email(email, subject, body)
