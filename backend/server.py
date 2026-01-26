@@ -142,10 +142,28 @@ class SendSelectionNotificationRequest(BaseModel):
 class ClientCreate(BaseModel):
     company_name: str
     status: Literal["active", "inactive"] = "active"
+    industry: Optional[str] = None
+    website: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postal_code: Optional[str] = None
+    notes: Optional[str] = None
 
 class ClientUpdate(BaseModel):
     company_name: Optional[str] = None
     status: Optional[Literal["active", "inactive"]] = None
+    industry: Optional[str] = None
+    website: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postal_code: Optional[str] = None
+    notes: Optional[str] = None
 
 class ClientResponse(BaseModel):
     client_id: str
@@ -153,11 +171,25 @@ class ClientResponse(BaseModel):
     status: str
     created_at: str
     user_count: Optional[int] = 0
+    industry: Optional[str] = None
+    website: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postal_code: Optional[str] = None
+    notes: Optional[str] = None
 
 class ClientUserCreate(BaseModel):
     email: EmailStr
     password: str
     name: str
+    phone: Optional[str] = None
+
+class ClientUserUpdate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
 
 # Phase 3: Job Requirements Models
 class ExperienceRange(BaseModel):
