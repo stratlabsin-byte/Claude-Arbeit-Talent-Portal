@@ -3747,6 +3747,7 @@ async def get_candidate_cv(
 async def update_candidate(
     candidate_id: str,
     update_data: CandidateUpdate,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(get_current_user)
 ):
     """Update candidate information"""
@@ -3756,6 +3757,9 @@ async def update_candidate(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Candidate not found"
         )
+    
+    # Store old status for comparison
+    old_status = candidate.get("status")
     
     # Verify access
     job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
@@ -3800,6 +3804,18 @@ async def update_candidate(
     )
     
     updated_candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    
+    # Trigger notification if status changed
+    new_status = updated_candidate.get("status")
+    if "status" in update_dict and old_status != new_status:
+        # Send notification in background
+        background_tasks.add_task(
+            send_candidate_status_change_notification,
+            candidate_id=candidate_id,
+            old_status=old_status,
+            new_status=new_status,
+            changed_by=current_user["email"]
+        )
     
     return CandidateResponse(
         candidate_id=updated_candidate["candidate_id"],
