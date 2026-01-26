@@ -1503,7 +1503,8 @@ async def login(credentials: UserLogin):
             name=user["name"],
             role=user["role"],
             client_id=user.get("client_id")
-        )
+        ),
+        must_change_password=user.get("must_change_password", False)
     )
 
 @api_router.get("/auth/me", response_model=UserResponse)
