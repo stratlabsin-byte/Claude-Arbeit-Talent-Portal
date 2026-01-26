@@ -10,6 +10,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -42,13 +43,14 @@ export const AuthProvider = ({ children }) => {
         password
       });
       
-      const { access_token, user: userData } = response.data;
+      const { access_token, user: userData, must_change_password } = response.data;
       
       localStorage.setItem('token', access_token);
       setToken(access_token);
       setUser(userData);
+      setMustChangePassword(must_change_password || false);
       
-      return { success: true };
+      return { success: true, mustChangePassword: must_change_password || false };
     } catch (error) {
       return {
         success: false,
@@ -57,10 +59,29 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      await axios.post(`${API}/auth/change-password`, {
+        current_password: currentPassword,
+        new_password: newPassword
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMustChangePassword(false);
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to change password'
+      };
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
+    setMustChangePassword(false);
   };
 
   const value = {
@@ -69,6 +90,9 @@ export const AuthProvider = ({ children }) => {
     loading,
     login,
     logout,
+    changePassword,
+    mustChangePassword,
+    setMustChangePassword,
     isAuthenticated: !!user,
     isAdmin: user?.role === 'admin',
     isRecruiter: user?.role === 'recruiter',
