@@ -161,7 +161,7 @@ export const ClientDetail = () => {
     if (!selectedUser) return;
     
     try {
-      await axios.put(`${API}/users/${selectedUser.user_id || selectedUser.email}`, editUserData, {
+      await axios.put(`${API}/clients/${clientId}/users/${encodeURIComponent(selectedUser.email)}`, editUserData, {
         headers: { Authorization: `Bearer ${token}` }
       });
       toast.success('User updated successfully');
