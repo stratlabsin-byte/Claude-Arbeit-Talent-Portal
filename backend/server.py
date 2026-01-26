@@ -2146,7 +2146,16 @@ async def get_client(
         company_name=client["company_name"],
         status=client["status"],
         created_at=client["created_at"],
-        user_count=user_count
+        user_count=user_count,
+        industry=client.get("industry"),
+        website=client.get("website"),
+        phone=client.get("phone"),
+        address=client.get("address"),
+        city=client.get("city"),
+        state=client.get("state"),
+        country=client.get("country"),
+        postal_code=client.get("postal_code"),
+        notes=client.get("notes")
     )
 
 @api_router.put("/clients/{client_id}", response_model=ClientResponse)
