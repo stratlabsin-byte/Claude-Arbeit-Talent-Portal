@@ -1932,9 +1932,12 @@ class CandidatePortalUpdateByAdmin(BaseModel):
 async def list_candidate_portal_users(
     search: Optional[str] = None,
     status: Optional[str] = None,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """List all candidate portal users (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     query = {}
     
     if search:
@@ -1970,9 +1973,12 @@ async def list_candidate_portal_users(
 @api_router.get("/admin/candidate-portal-users/{portal_id}", response_model=CandidatePortalAdminResponse)
 async def get_candidate_portal_user(
     portal_id: str,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """Get a specific candidate portal user (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     user = await db.candidate_portal_users.find_one(
         {"candidate_portal_id": portal_id},
         {"_id": 0, "password_hash": 0}
