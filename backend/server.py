@@ -2101,7 +2101,16 @@ async def create_client(
         "company_name": client_data.company_name,
         "status": client_data.status,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "created_by": current_user["email"]
+        "created_by": current_user["email"],
+        "industry": client_data.industry,
+        "website": client_data.website,
+        "phone": client_data.phone,
+        "address": client_data.address,
+        "city": client_data.city,
+        "state": client_data.state,
+        "country": client_data.country,
+        "postal_code": client_data.postal_code,
+        "notes": client_data.notes
     }
     
     await db.clients.insert_one(client_doc)
@@ -2125,7 +2134,16 @@ async def create_client(
         company_name=client_data.company_name,
         status=client_data.status,
         created_at=client_doc["created_at"],
-        user_count=0
+        user_count=0,
+        industry=client_data.industry,
+        website=client_data.website,
+        phone=client_data.phone,
+        address=client_data.address,
+        city=client_data.city,
+        state=client_data.state,
+        country=client_data.country,
+        postal_code=client_data.postal_code,
+        notes=client_data.notes
     )
 
 @api_router.get("/clients/{client_id}", response_model=ClientResponse)
