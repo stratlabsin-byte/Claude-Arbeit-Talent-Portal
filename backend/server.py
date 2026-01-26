@@ -2129,9 +2129,12 @@ async def create_candidate_portal_user_by_admin(
 async def update_candidate_portal_user_by_admin(
     portal_id: str,
     user_data: CandidatePortalUpdateByAdmin,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """Update a candidate portal user (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     user = await db.candidate_portal_users.find_one({"candidate_portal_id": portal_id})
     if not user:
         raise HTTPException(status_code=404, detail="Candidate portal user not found")
@@ -2168,9 +2171,12 @@ async def update_candidate_portal_user_by_admin(
 @api_router.delete("/admin/candidate-portal-users/{portal_id}")
 async def delete_candidate_portal_user(
     portal_id: str,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """Delete a candidate portal user (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     user = await db.candidate_portal_users.find_one({"candidate_portal_id": portal_id})
     if not user:
         raise HTTPException(status_code=404, detail="Candidate portal user not found")
