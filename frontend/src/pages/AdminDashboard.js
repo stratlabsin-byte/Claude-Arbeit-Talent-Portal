@@ -220,7 +220,7 @@ export const AdminDashboard = () => {
               <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
                 <div 
                   className="text-center p-3 bg-amber-50 rounded-lg cursor-pointer hover:bg-amber-100 hover:shadow-md transition-all"
-                  onClick={() => navigate('/interviews?status=Awaiting Confirmation')}
+                  onClick={() => navigate('/interviews?status=Awaiting Candidate Confirmation')}
                   data-testid="pipeline-awaiting"
                 >
                   <Clock className="h-6 w-6 mx-auto mb-1 text-amber-600" />
