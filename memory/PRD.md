@@ -343,4 +343,4 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ---
 
-Last Updated: January 2026
+Last Updated: January 26, 2026
