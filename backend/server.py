@@ -2006,9 +2006,12 @@ async def get_candidate_portal_user(
 async def create_candidate_portal_user_by_admin(
     user_data: CandidatePortalCreateByAdmin,
     background_tasks: BackgroundTasks,
-    current_user: dict = Depends(require_admin_or_recruiter)
+    current_user: dict = Depends(get_current_user)
 ):
     """Create a candidate portal user (Admin/Recruiter only)"""
+    if current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(status_code=403, detail="Admin or Recruiter access required")
+    
     from notification_service import send_email, get_candidate_selection_email_template
     import secrets
     
