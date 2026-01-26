@@ -330,6 +330,29 @@ export const CandidateDetail = () => {
                       )}
                     </Button>
                   )}
+                  
+                  {/* Delete Candidate Button - Admin only */}
+                  {user?.role === 'admin' && (
+                    <Button
+                      onClick={handleDeleteCandidate}
+                      disabled={deletingCandidate}
+                      className="bg-red-600 hover:bg-red-700 text-white"
+                      size="sm"
+                      data-testid="delete-candidate-btn"
+                    >
+                      {deletingCandidate ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          Deleting...
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
