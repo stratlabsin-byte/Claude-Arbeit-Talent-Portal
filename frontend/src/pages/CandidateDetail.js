@@ -154,6 +154,27 @@ export const CandidateDetail = () => {
     }
   };
 
+  const handleDeleteCandidate = async () => {
+    if (!window.confirm(`Are you sure you want to delete ${candidate.name}?\n\nThis action cannot be undone and will remove:\n- All candidate data\n- CV and documents\n- Interview records\n- Review history`)) {
+      return;
+    }
+    
+    setDeletingCandidate(true);
+    try {
+      await axios.delete(`${API}/candidates/${candidateId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      toast.success('Candidate deleted successfully');
+      navigate(`/jobs/${candidate.job_id}/candidates`);
+    } catch (error) {
+      console.error('Failed to delete candidate:', error);
+      toast.error(error.response?.data?.detail || 'Failed to delete candidate');
+    } finally {
+      setDeletingCandidate(false);
+    }
+  };
+
   const toggleSection = (section) => {
     setExpandedSections(prev => ({
       ...prev,
@@ -165,6 +186,7 @@ export const CandidateDetail = () => {
     switch (status) {
       case 'NEW': return 'bg-blue-500';
       case 'PIPELINE': return 'bg-amber-500';
+      case 'SHORTLISTED': return 'bg-purple-500';
       case 'APPROVED': return 'bg-green-500';
       case 'REJECTED': return 'bg-red-500';
       default: return 'bg-gray-500';
