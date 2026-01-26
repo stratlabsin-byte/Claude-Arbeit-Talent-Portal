@@ -7,7 +7,7 @@ import requests
 import os
 import uuid
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://talent-portal-26.preview.emergentagent.com')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://hirematch-52.preview.emergentagent.com')
 
 # Test data
 TEST_CANDIDATE_EMAIL = f"test_candidate_{uuid.uuid4().hex[:8]}@example.com"
