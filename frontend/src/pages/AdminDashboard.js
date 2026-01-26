@@ -14,7 +14,8 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  TrendingUp
+  TrendingUp,
+  UserCog
 } from 'lucide-react';
 import { NotificationBell } from '../components/notifications';
 
