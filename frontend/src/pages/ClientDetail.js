@@ -659,10 +659,24 @@ export const ClientDetail = () => {
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
-              Update user information for {selectedUser?.email}
+              Update user information. Changing email will trigger a new account setup email.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Email (Login ID)</Label>
+              <Input
+                type="email"
+                value={editUserData.email}
+                onChange={(e) => setEditUserData(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="user@example.com"
+              />
+              {editUserData.email !== selectedUser?.email && (
+                <p className="text-xs text-amber-600 flex items-center gap-1">
+                  <span>⚠️</span> Email change will send new login credentials to this address
+                </p>
+              )}
+            </div>
             <div className="space-y-2">
               <Label>Name</Label>
               <Input
