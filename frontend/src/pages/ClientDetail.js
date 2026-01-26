@@ -152,7 +152,8 @@ export const ClientDetail = () => {
     setSelectedUser(user);
     setEditUserData({
       name: user.name || '',
-      phone: user.phone || ''
+      phone: user.phone || '',
+      email: user.email || ''
     });
     setShowEditUserDialog(true);
   };
@@ -161,10 +162,35 @@ export const ClientDetail = () => {
     if (!selectedUser) return;
     
     try {
-      await axios.put(`${API}/clients/${clientId}/users/${encodeURIComponent(selectedUser.email)}`, editUserData, {
+      // Build update payload - only include fields that changed
+      const updatePayload = {};
+      if (editUserData.name !== selectedUser.name) updatePayload.name = editUserData.name;
+      if (editUserData.phone !== (selectedUser.phone || '')) updatePayload.phone = editUserData.phone;
+      if (editUserData.email !== selectedUser.email) updatePayload.email = editUserData.email;
+      
+      if (Object.keys(updatePayload).length === 0) {
+        toast.info('No changes to save');
+        setShowEditUserDialog(false);
+        return;
+      }
+      
+      // Show warning if email is being changed
+      const emailChanged = updatePayload.email && updatePayload.email !== selectedUser.email;
+      if (emailChanged) {
+        if (!window.confirm(`Changing email will send new login credentials to ${updatePayload.email}. Continue?`)) {
+          return;
+        }
+      }
+      
+      await axios.put(`${API}/clients/${clientId}/users/${encodeURIComponent(selectedUser.email)}`, updatePayload, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('User updated successfully');
+      
+      if (emailChanged) {
+        toast.success(`User updated. New login credentials sent to ${updatePayload.email}`);
+      } else {
+        toast.success('User updated successfully');
+      }
       setShowEditUserDialog(false);
       setSelectedUser(null);
       fetchClientUsers();
