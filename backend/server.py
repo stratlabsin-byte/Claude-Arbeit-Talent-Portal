@@ -2291,10 +2291,13 @@ async def create_client_user(
     
     # Hash password and create user
     password_hash = hash_password(user_data.password)
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
     
     user_doc = {
+        "user_id": user_id,
         "email": user_data.email,
         "name": user_data.name,
+        "phone": user_data.phone,
         "role": "client_user",  # Always client_user for this endpoint
         "client_id": client_id,
         "password_hash": password_hash,
@@ -2308,7 +2311,9 @@ async def create_client_user(
         email=user_data.email,
         name=user_data.name,
         role="client_user",
-        client_id=client_id
+        client_id=client_id,
+        phone=user_data.phone,
+        user_id=user_id
     )
 
 
