@@ -203,6 +203,23 @@ export const AdminDashboard = () => {
                     </Button>
                   </CardContent>
                 </Card>
+
+                <Card 
+                  className="border-2 border-purple-200 hover:shadow-lg transition-shadow cursor-pointer" 
+                  data-testid="admin-feature-portal-management"
+                  onClick={() => navigate('/candidate-portal-management')}
+                >
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-semibold text-purple-900 mb-2">
+                      <UserCog className="h-5 w-5 inline mr-2" />
+                      Portal Users
+                    </h3>
+                    <p className="text-gray-600 text-sm">Manage Candidate Portal Access</p>
+                    <Button className="mt-3 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white w-full">
+                      Manage
+                    </Button>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           </CardContent>
