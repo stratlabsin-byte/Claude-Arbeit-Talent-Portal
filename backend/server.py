@@ -5459,6 +5459,10 @@ async def create_interview(
         "candidate_confirmation_timestamp": None,
         "no_show_flag": False,
         "no_show_count": 0,
+        "interview_round": interview_data.interview_round,
+        "round_name": interview_data.round_name or f"Round {interview_data.interview_round}",
+        "feedback": None,
+        "rating": None,
         "created_at": now,
         "updated_at": now,
         "created_by": current_user["email"]
@@ -5479,7 +5483,8 @@ async def create_interview(
             "candidate_id": interview_data.candidate_id,
             "job_id": interview_data.job_id,
             "interview_mode": interview_data.interview_mode,
-            "slots_count": len(processed_slots)
+            "slots_count": len(processed_slots),
+            "round": interview_data.interview_round
         }
     )
     
@@ -5508,7 +5513,9 @@ async def create_interview(
         selected_slot_id=None,
         created_at=now,
         updated_at=now,
-        created_by=current_user["email"]
+        created_by=current_user["email"],
+        interview_round=interview_data.interview_round,
+        round_name=interview_data.round_name or f"Round {interview_data.interview_round}"
     )
 
 
