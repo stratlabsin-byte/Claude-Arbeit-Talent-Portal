@@ -663,6 +663,8 @@ class InterviewCreate(BaseModel):
     proposed_slots: List[dict]  # List of {start_time, end_time}
     meeting_link: Optional[str] = None
     additional_instructions: Optional[str] = None
+    interview_round: int = Field(default=1, ge=1, le=10, description="Interview round number")
+    round_name: Optional[str] = None  # e.g., "Technical Round", "HR Round"
 
 class InterviewUpdate(BaseModel):
     """Update interview details"""
@@ -676,8 +678,12 @@ class InterviewUpdate(BaseModel):
         "Scheduled",
         "Completed",
         "No Show",
-        "Cancelled"
+        "Cancelled",
+        "Passed",
+        "Failed"
     ]] = None
+    feedback: Optional[str] = None
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
 
 class CandidateSlotSelection(BaseModel):
     """Candidate selects a slot"""
@@ -711,6 +717,10 @@ class InterviewResponse(BaseModel):
     created_at: str
     updated_at: str
     created_by: str
+    interview_round: int = 1
+    round_name: Optional[str] = None
+    feedback: Optional[str] = None
+    rating: Optional[int] = None
 
 class InterviewListItem(BaseModel):
     """Lightweight interview item for lists"""
@@ -723,6 +733,8 @@ class InterviewListItem(BaseModel):
     interview_status: str
     scheduled_start_time: Optional[str] = None
     created_at: str
+    interview_round: int = 1
+    round_name: Optional[str] = None
 
 class InterviewPipelineStats(BaseModel):
     """Interview pipeline statistics for dashboard"""
