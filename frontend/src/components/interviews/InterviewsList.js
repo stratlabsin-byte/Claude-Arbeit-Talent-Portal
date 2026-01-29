@@ -232,17 +232,25 @@ export const InterviewsList = ({
           >
             <div className={`flex items-center justify-between ${compact ? 'px-3 py-2' : 'p-4'}`}>
               <div className="flex items-center gap-4">
-                {/* Mode Icon */}
-                <div className="p-2 bg-blue-50 rounded-lg">
-                  <ModeIcon className="h-5 w-5 text-blue-600" />
+                {/* Round Number Badge */}
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${
+                  interview.interview_status === 'Passed' ? 'bg-green-500' :
+                  interview.interview_status === 'Failed' ? 'bg-red-500' :
+                  'bg-blue-600'
+                }`}>
+                  R{interview.interview_round || 1}
                 </div>
 
                 {/* Details */}
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-gray-900">
-                      {interview.interview_mode} Interview
+                      {interview.round_name || `Round ${interview.interview_round || 1}`}
                     </span>
+                    <Badge variant="outline" className="text-xs">
+                      <ModeIcon className="h-3 w-3 mr-1" />
+                      {interview.interview_mode}
+                    </Badge>
                     <Badge className={`border ${statusConfig.color}`}>
                       <StatusIcon className="h-3 w-3 mr-1" />
                       {interview.interview_status}
@@ -264,7 +272,15 @@ export const InterviewsList = ({
                     </p>
                   )}
                   
-                  {!compact && (
+                  {/* Show feedback/rating if available */}
+                  {interview.rating && (
+                    <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                      Rating: {'⭐'.repeat(interview.rating)}
+                      {interview.feedback && ` - ${interview.feedback.substring(0, 50)}...`}
+                    </p>
+                  )}
+                  
+                  {!compact && !interview.rating && (
                     <p className="text-xs text-gray-400 mt-1">
                       Created {format(new Date(interview.created_at), 'MMM d, yyyy')}
                     </p>
