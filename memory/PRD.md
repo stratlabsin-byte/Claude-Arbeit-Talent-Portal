@@ -338,6 +338,24 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - `/app/docs/DATABASE_SCHEMA.md` - Complete database schema with all collections and fields
 - `/app/docs/API_REFERENCE.md` - Full API endpoint documentation with examples
 
+### Phase 19: Multi-Round Interview UI & CV Parsing V3 ✅ (Jan 29, 2026)
+**Frontend Multi-Round Interview:**
+- Added Interview Decision Dialog with Pass/Fail/Hire options
+- Interview Scorecard with 5 categories: Technical Skills, Problem Solving, Communication, Cultural Fit, Experience Relevance
+- Star rating (1-5) for each category
+- Detailed feedback fields: Strengths, Areas for Improvement
+- Hiring details: Salary Offered, Joining Date, Offer Notes
+- Round badges (R1, R2, R3...) on interview cards
+- Status colors: Passed (green), Failed (red)
+
+**CV Parsing V3 Improvements:**
+- FIXED: AI no longer hallucinates "career transitions" 
+- Stricter domain matching for job fit scores
+- Mismatched profiles now get realistic 15-35% scores
+- Regex backup for email/phone extraction if AI misses
+- Increased CV text processing to 6000 chars
+- Added debug logging for parsing
+
 ---
 
 ## Upcoming Tasks
