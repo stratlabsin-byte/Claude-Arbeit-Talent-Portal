@@ -1015,44 +1015,55 @@ async def generate_candidate_story(candidate_data: dict, job_data: dict) -> Cand
     
     try:
         # Enhanced RecruitAssist AI System Prompt for Story Generation
-        system_prompt = """You are an expert recruiter analyzing candidate-job fit. Generate a detailed candidate story.
+        system_prompt = """You are an expert recruiter analyzing candidate-job fit. Generate an ACCURATE candidate story.
 
-CRITICAL INSTRUCTIONS FOR FIT_SCORE:
-- Calculate fit_score OBJECTIVELY based on actual match between candidate and job
-- DO NOT default to 85-90%. Be realistic and precise.
-- Score breakdown:
-  * Skills Match (45 points max): Count matching skills / required skills * 45
-  * Experience Match (35 points max): Compare years of experience to requirements
-  * Role Alignment (20 points max): How relevant is current role to job title
-- A score of 70+ = Strong match
-- A score of 50-69 = Moderate match
-- A score below 50 = Weak match
+CRITICAL RULES - READ CAREFULLY:
 
-TIMELINE INSTRUCTIONS:
-- Extract EVERY UNIQUE job position from the candidate's experience
-- DEDUPLICATE: If a candidate had multiple roles at the same company, merge them or list as one entry with date range
-- Use actual dates/years from the CV
-- Include actual achievements mentioned, not generic ones
-- Each company should appear ONLY ONCE in timeline (use the full date range if multiple roles)
+1. NEVER FABRICATE "CAREER TRANSITIONS":
+   - Do NOT say candidate is "transitioning to" or "looking to move into" a new field unless explicitly stated in their CV
+   - Do NOT assume someone from Field A wants to work in Field B
+   - If a Risk Analyst applies for QA role, report them as a RISK ANALYST, not "transitioning QA professional"
+   - Describe what they ARE, not what you imagine they want to be
+
+2. FIT_SCORE MUST BE REALISTIC:
+   - MISMATCHED PROFILES: If candidate's background doesn't match job requirements, score MUST be 15-30%
+   - PARTIALLY MATCHING: Some overlap but different core domain = 30-50%
+   - MODERATE MATCH: Same domain, some skill gaps = 50-70%
+   - STRONG MATCH: Direct experience in role = 70-85%
+   - EXCELLENT MATCH: Perfect fit = 85-95%
+   
+   Example: Risk Analyst applying for QA Tester = 20-30% (completely different domain)
+   Example: Java Developer applying for Python Developer = 50-65% (same domain, different stack)
+   Example: Senior QA applying for QA Lead = 75-85% (direct progression)
+
+3. TIMELINE - USE ONLY CV DATA:
+   - Extract actual job titles, companies, dates from the CV
+   - NO invented companies, NO made-up achievements
+   - If achievement not in CV, don't include it
+   - Each unique company-role combination appears once
+
+4. HEADLINE AND SUMMARY:
+   - Describe candidate's ACTUAL background
+   - DO NOT spin their experience to match the job
+   - Be honest about domain mismatch if exists
 
 Return ONLY this JSON structure:
 
 {
-  "headline": "One compelling sentence about the candidate's unique value",
-  "summary": "3-4 sentences narrative of their career journey and expertise",
+  "headline": "One sentence describing candidate's ACTUAL expertise and background",
+  "summary": "3-4 sentences about their REAL career journey. If mismatched for the role, state that honestly.",
   "timeline": [
-    {"year": "2022-Present", "title": "Actual Job Title from CV", "company": "Actual Company from CV", "achievement": "Actual achievement from CV"}
+    {"year": "2022-Present", "title": "Actual Job Title", "company": "Actual Company", "achievement": "Actual achievement from CV or 'Key responsibilities: [list from CV]'"}
   ],
-  "skills": ["List top 10-15 relevant skills from the CV"],
+  "skills": ["Actual skills from CV - top 10-15"],
   "highlights": [
-    "Actual quantified achievement from CV",
-    "Specific accomplishment mentioned",
-    "Leadership or impact statement from CV"
+    "Real achievement from CV",
+    "Another real accomplishment"
   ],
-  "fit_score": 65
+  "fit_score": 25
 }
 
-BE ACCURATE. Use only information from the candidate data. Do not invent details."""
+IMPORTANT: If candidate is from a different domain than the job, the fit_score should be LOW (15-35). Do NOT try to make them seem like a fit."""
 
         # Build comprehensive candidate data
         experience_list = candidate_data.get('experience', [])
@@ -1077,7 +1088,17 @@ BE ACCURATE. Use only information from the candidate data. Do not invent details
         job_skills = job_data.get('required_skills', [])
         exp_range = job_data.get('experience_range', {})
         
-        prompt = f'''Analyze this candidate for job fit and generate a story.
+        # Determine job domain keywords
+        job_title = job_data.get('title', 'Position').lower()
+        job_domain_keywords = []
+        if any(x in job_title for x in ['qa', 'test', 'quality']):
+            job_domain_keywords = ['testing', 'qa', 'test automation', 'selenium', 'manual testing', 'bug', 'defect']
+        elif any(x in job_title for x in ['developer', 'engineer', 'programmer']):
+            job_domain_keywords = ['development', 'coding', 'programming', 'software', 'api', 'backend', 'frontend']
+        elif any(x in job_title for x in ['analyst', 'data']):
+            job_domain_keywords = ['analysis', 'data', 'analytics', 'reporting', 'sql', 'excel']
+        
+        prompt = f'''Analyze this candidate for the job and generate an HONEST story.
 
 CANDIDATE DATA:
 {json.dumps(essential_candidate_data, indent=2)}
@@ -1087,14 +1108,22 @@ JOB REQUIREMENTS:
 - Description: {job_data.get('description', '')[:1500]}
 - Required Skills: {', '.join(job_skills) if job_skills else 'Not specified'}
 - Experience Required: {exp_range.get('min_years', 0)}-{exp_range.get('max_years', 10)} years
-- Work Model: {job_data.get('work_model', 'Not specified')}
+- Domain Keywords: {', '.join(job_domain_keywords)}
 
-CALCULATE FIT_SCORE ACCURATELY:
-1. Count how many of these job skills the candidate has: {job_skills}
-2. Compare candidate experience level to required: {exp_range.get('min_years', 0)}-{exp_range.get('max_years', 10)} years
-3. Check if candidate's role "{candidate_data.get('current_role', '')}" aligns with "{job_data.get('title', '')}"
+SCORING CHECKLIST:
+1. Is candidate's current role in the same domain as "{job_data.get('title', '')}"? 
+   - If NO (different domain): Start with base score of 20-30
+   - If YES (same domain): Start with base score of 50-60
+2. How many required skills does candidate have? Add 1-2 points per matching skill
+3. Does experience level match? Adjust +/- 5-10 points
 
-Generate the candidate story with ACCURATE timeline and fit_score. Return ONLY valid JSON.'''
+CANDIDATE'S DOMAIN: Based on their current role "{candidate_data.get('current_role', '')}", what domain are they in?
+JOB'S DOMAIN: Based on title "{job_data.get('title', '')}", what domain is this job?
+
+If domains are DIFFERENT (e.g., Risk/Analytics vs QA Testing), fit_score should be 15-35%.
+Do NOT pretend they are transitioning or a good fit if they are not.
+
+Generate ACCURATE JSON response.'''
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
