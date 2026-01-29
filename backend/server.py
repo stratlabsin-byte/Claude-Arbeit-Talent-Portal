@@ -6040,6 +6040,324 @@ async def cancel_interview(
     return {"message": "Interview cancelled", "interview_id": interview_id}
 
 
+# ============ MULTI-ROUND INTERVIEW FLOW ============
+
+class MoveToNextRoundRequest(BaseModel):
+    """Request to move candidate to next interview round"""
+    feedback: Optional[str] = None
+    rating: Optional[int] = Field(default=None, ge=1, le=5, description="Rating 1-5")
+    next_round_name: Optional[str] = None  # e.g., "Technical Round 2", "HR Round"
+
+class InitiateHiringRequest(BaseModel):
+    """Request to initiate hiring process for a candidate"""
+    feedback: Optional[str] = None
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+    salary_offered: Optional[str] = None
+    joining_date: Optional[str] = None
+    offer_notes: Optional[str] = None
+
+
+@api_router.post("/interviews/{interview_id}/move-to-next-round")
+async def move_to_next_round(
+    interview_id: str,
+    request: MoveToNextRoundRequest,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Mark current interview as Passed and enable scheduling of next round.
+    The candidate stays in the pipeline and client can schedule the next round.
+    """
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    
+    # Verify access
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Interview must be completed first
+    if interview["interview_status"] not in ["Completed", "Scheduled"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Interview must be Completed or Scheduled before moving to next round. Current status: {interview['interview_status']}"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    current_round = interview.get("interview_round", 1)
+    
+    # Update current interview as Passed
+    update_data = {
+        "interview_status": "Passed",
+        "feedback": request.feedback,
+        "rating": request.rating,
+        "updated_at": now,
+        "passed_by": current_user["email"],
+        "passed_at": now
+    }
+    
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": update_data}
+    )
+    
+    # Update candidate status to indicate they're progressing
+    await db.candidates.update_one(
+        {"candidate_id": interview["candidate_id"]},
+        {"$set": {
+            "status": "IN_PROGRESS",
+            "current_round": current_round + 1,
+            "last_interview_passed": interview_id,
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_PASSED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        metadata={
+            "round": current_round,
+            "feedback": request.feedback,
+            "rating": request.rating,
+            "next_round": current_round + 1
+        }
+    )
+    
+    # Create notification
+    candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+    notification_doc = {
+        "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+        "type": "interview_passed",
+        "title": f"Interview Passed: {candidate.get('name', 'Candidate')} - Round {current_round}",
+        "message": f"Ready for Round {current_round + 1}. {request.next_round_name or ''}",
+        "entity_type": "interview",
+        "entity_id": interview_id,
+        "candidate_id": interview["candidate_id"],
+        "created_at": now,
+        "read": False,
+        "recipients": ["admin", "recruiter", interview["client_id"]]
+    }
+    await db.notifications.insert_one(notification_doc)
+    
+    return {
+        "message": f"Candidate passed Round {current_round}. Ready for Round {current_round + 1}.",
+        "interview_id": interview_id,
+        "current_round": current_round,
+        "next_round": current_round + 1,
+        "candidate_id": interview["candidate_id"],
+        "status": "Passed"
+    }
+
+
+@api_router.post("/interviews/{interview_id}/reject")
+async def reject_after_interview(
+    interview_id: str,
+    request: MoveToNextRoundRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Mark interview as Failed and reject candidate from this job"""
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    
+    # Verify access
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Update interview as Failed
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "interview_status": "Failed",
+            "feedback": request.feedback,
+            "rating": request.rating,
+            "updated_at": now,
+            "rejected_by": current_user["email"],
+            "rejected_at": now
+        }}
+    )
+    
+    # Update candidate status to REJECTED
+    await db.candidates.update_one(
+        {"candidate_id": interview["candidate_id"]},
+        {"$set": {
+            "status": "REJECTED",
+            "rejection_reason": request.feedback,
+            "rejected_at_round": interview.get("interview_round", 1),
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="INTERVIEW_FAILED",
+        entity_type="interview",
+        entity_id=interview_id,
+        client_id=interview["client_id"],
+        metadata={
+            "round": interview.get("interview_round", 1),
+            "feedback": request.feedback
+        }
+    )
+    
+    return {
+        "message": "Candidate rejected",
+        "interview_id": interview_id,
+        "candidate_id": interview["candidate_id"],
+        "status": "Failed"
+    }
+
+
+@api_router.post("/interviews/{interview_id}/initiate-hiring")
+async def initiate_hiring(
+    interview_id: str,
+    request: InitiateHiringRequest,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Initiate the hiring process for a candidate who has passed all interview rounds.
+    This marks the candidate as SELECTED and starts the offer process.
+    """
+    interview = await db.interviews.find_one({"interview_id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    
+    # Verify access
+    if current_user["role"] == "client_user":
+        if interview["client_id"] != current_user["client_id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    current_round = interview.get("interview_round", 1)
+    
+    # Update interview status
+    await db.interviews.update_one(
+        {"interview_id": interview_id},
+        {"$set": {
+            "interview_status": "Passed",
+            "feedback": request.feedback,
+            "rating": request.rating,
+            "hiring_initiated": True,
+            "hiring_initiated_at": now,
+            "hiring_initiated_by": current_user["email"],
+            "updated_at": now
+        }}
+    )
+    
+    # Get candidate details
+    candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0})
+    
+    # Update candidate status to SELECTED
+    await db.candidates.update_one(
+        {"candidate_id": interview["candidate_id"]},
+        {"$set": {
+            "status": "SELECTED",
+            "selected_at": now,
+            "selected_by": current_user["email"],
+            "salary_offered": request.salary_offered,
+            "proposed_joining_date": request.joining_date,
+            "offer_notes": request.offer_notes,
+            "total_rounds_cleared": current_round,
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit event
+    await log_audit_event(
+        user_id=current_user.get("user_id", current_user["email"]),
+        user_email=current_user["email"],
+        user_role=current_user["role"],
+        action_type="HIRING_INITIATED",
+        entity_type="candidate",
+        entity_id=interview["candidate_id"],
+        client_id=interview["client_id"],
+        metadata={
+            "interview_id": interview_id,
+            "rounds_cleared": current_round,
+            "salary_offered": request.salary_offered,
+            "joining_date": request.joining_date
+        }
+    )
+    
+    # Create notification for recruiters
+    job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0})
+    notification_doc = {
+        "notification_id": f"notif_{uuid.uuid4().hex[:12]}",
+        "type": "hiring_initiated",
+        "title": f"Hiring Initiated: {candidate.get('name', 'Candidate')}",
+        "message": f"Selected for {job.get('title', 'Position')} after {current_round} round(s)",
+        "entity_type": "candidate",
+        "entity_id": interview["candidate_id"],
+        "created_at": now,
+        "read": False,
+        "recipients": ["admin", "recruiter"]
+    }
+    await db.notifications.insert_one(notification_doc)
+    
+    return {
+        "message": f"Hiring initiated for candidate after {current_round} round(s)",
+        "interview_id": interview_id,
+        "candidate_id": interview["candidate_id"],
+        "candidate_name": candidate.get("name"),
+        "status": "SELECTED",
+        "rounds_cleared": current_round,
+        "salary_offered": request.salary_offered,
+        "joining_date": request.joining_date
+    }
+
+
+@api_router.get("/candidates/{candidate_id}/interview-history")
+async def get_candidate_interview_history(
+    candidate_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all interview rounds for a candidate"""
+    candidate = await db.candidates.find_one({"candidate_id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Get all interviews for this candidate, sorted by round
+    interviews = await db.interviews.find(
+        {"candidate_id": candidate_id},
+        {"_id": 0}
+    ).sort([("interview_round", 1), ("created_at", 1)]).to_list(50)
+    
+    return {
+        "candidate_id": candidate_id,
+        "candidate_name": candidate.get("name"),
+        "candidate_status": candidate.get("status"),
+        "total_rounds": len(interviews),
+        "current_round": candidate.get("current_round", 1),
+        "interviews": [
+            {
+                "interview_id": i["interview_id"],
+                "round": i.get("interview_round", 1),
+                "round_name": i.get("round_name", f"Round {i.get('interview_round', 1)}"),
+                "status": i["interview_status"],
+                "scheduled_time": i.get("scheduled_start_time"),
+                "feedback": i.get("feedback"),
+                "rating": i.get("rating"),
+                "interview_mode": i["interview_mode"]
+            }
+            for i in interviews
+        ]
+    }
+
+
 @api_router.get("/interviews/stats/pipeline", response_model=InterviewPipelineStats)
 async def get_interview_pipeline_stats(
     client_id: Optional[str] = None,
