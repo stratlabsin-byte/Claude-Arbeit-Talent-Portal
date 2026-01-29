@@ -316,6 +316,28 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - In-app notifications stored in database
 - Email notifications via Pica API
 
+### Phase 17: Multi-Round Interview System ✅ (Jan 26, 2026)
+**Interview Round Progression:**
+- Added `interview_round` (1, 2, 3...) and `round_name` fields
+- Added `feedback` and `rating` (1-5) fields to interviews
+- New interview statuses: `Passed`, `Failed`
+
+**Client Decision Actions:**
+- `POST /api/interviews/{id}/move-to-next-round` - Pass candidate, enable next round
+- `POST /api/interviews/{id}/reject` - Reject candidate after interview
+- `POST /api/interviews/{id}/initiate-hiring` - Start hiring process (final selection)
+
+**Candidate Interview History:**
+- `GET /api/candidates/{id}/interview-history` - View all rounds for a candidate
+
+**Candidate Status Flow:**
+- NEW → IN_REVIEW → IN_PROGRESS (passing rounds) → SELECTED or REJECTED
+
+### Phase 18: Technical Documentation ✅ (Jan 26, 2026)
+**Created Documentation:**
+- `/app/docs/DATABASE_SCHEMA.md` - Complete database schema with all collections and fields
+- `/app/docs/API_REFERENCE.md` - Full API endpoint documentation with examples
+
 ---
 
 ## Upcoming Tasks
