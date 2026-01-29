@@ -24,14 +24,20 @@ import {
   Eye,
   Link,
   Copy,
-  Mail
+  Mail,
+  Award,
+  ThumbsUp,
+  ThumbsDown,
+  Briefcase
 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from '../ui/dropdown-menu';
+import { InterviewDecisionDialog } from './InterviewDecision';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
