@@ -59,6 +59,14 @@ const STATUS_CONFIG = {
     color: 'bg-teal-100 text-teal-800 border-teal-200',
     icon: CheckCircle 
   },
+  'Passed': { 
+    color: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    icon: ThumbsUp 
+  },
+  'Failed': { 
+    color: 'bg-rose-100 text-rose-800 border-rose-200',
+    icon: ThumbsDown 
+  },
   'No Show': { 
     color: 'bg-red-100 text-red-800 border-red-200',
     icon: XCircle 
@@ -84,6 +92,7 @@ export const InterviewsList = ({
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [showDecisionDialog, setShowDecisionDialog] = useState(false);
   const [selectedInterview, setSelectedInterview] = useState(null);
   const [inviteData, setInviteData] = useState({
     meeting_link: '',
