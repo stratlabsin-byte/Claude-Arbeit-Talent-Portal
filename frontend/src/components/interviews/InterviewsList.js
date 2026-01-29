@@ -328,7 +328,22 @@ export const InterviewsList = ({
                         </DropdownMenuItem>
                       </>
                     )}
-                    {!['Completed', 'No Show', 'Cancelled'].includes(interview.interview_status) && (
+                    {['Completed', 'Scheduled'].includes(interview.interview_status) && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem 
+                          onClick={() => {
+                            setSelectedInterview(interview);
+                            setShowDecisionDialog(true);
+                          }}
+                          className="text-blue-600 font-medium"
+                        >
+                          <Award className="h-4 w-4 mr-2" />
+                          Record Decision (Pass/Fail/Hire)
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    {!['Completed', 'No Show', 'Cancelled', 'Passed', 'Failed'].includes(interview.interview_status) && (
                       <DropdownMenuItem 
                         onClick={() => handleAction(interview.interview_id, 'cancel')}
                         className="text-red-600"
@@ -344,6 +359,18 @@ export const InterviewsList = ({
           </Card>
         );
       })}
+
+      {/* Interview Decision Dialog */}
+      <InterviewDecisionDialog
+        interview={selectedInterview}
+        isOpen={showDecisionDialog}
+        onClose={() => {
+          setShowDecisionDialog(false);
+          setSelectedInterview(null);
+        }}
+        onSuccess={fetchInterviews}
+        token={token}
+      />
 
       {/* Send Interview Invite Dialog */}
       <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
