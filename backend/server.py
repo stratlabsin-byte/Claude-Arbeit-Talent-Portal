@@ -987,6 +987,17 @@ Parse the resume thoroughly and return ONLY valid JSON. Include the contact info
                 if parsed_data.get(key) is None:
                     parsed_data[key] = "" if key != 'name' else "Candidate"
             
+            # Use regex backup for contact info if AI missed it
+            if not parsed_data.get('email') and backup_email:
+                parsed_data['email'] = backup_email
+                print(f"[DEBUG] Using regex backup email: {backup_email}")
+            if not parsed_data.get('phone') and backup_phone:
+                parsed_data['phone'] = backup_phone
+                print(f"[DEBUG] Using regex backup phone: {backup_phone}")
+            if not parsed_data.get('linkedin') and backup_linkedin:
+                parsed_data['linkedin'] = backup_linkedin
+                print(f"[DEBUG] Using regex backup linkedin: {backup_linkedin}")
+            
             # Ensure lists are not None
             for key in ['skills', 'experience', 'education']:
                 if parsed_data.get(key) is None:
