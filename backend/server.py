@@ -888,10 +888,16 @@ async def parse_cv_with_ai(cv_text: str, existing_data: dict = None) -> ParsedRe
         # Enhanced RecruitAssist AI System Prompt
         system_prompt = """You are an expert CV/Resume parser. Extract ALL information from the resume text.
 
-CRITICAL: You MUST extract the following contact information if present:
-- Email address (look for @ symbol, common formats like name@domain.com)
-- Phone number (look for digits, +, -, formats like +91, (123), etc.)
-- LinkedIn URL (look for linkedin.com/in/)
+CRITICAL CONTACT EXTRACTION - DO NOT MISS:
+1. EMAIL: Look for @ symbol anywhere in the text (e.g., name@gmail.com, user@company.co.in)
+2. PHONE: Look for 10+ digit numbers, possibly with +91, country codes, spaces, dashes
+3. LINKEDIN: Look for linkedin.com/in/ URLs
+
+SEARCH THESE COMMON LOCATIONS FOR CONTACT INFO:
+- Header/top section
+- Footer/bottom section  
+- "Contact" or "Personal Details" sections
+- Near the candidate name
 
 EXPERIENCE EXTRACTION RULES:
 - DEDUPLICATE: If the same company appears multiple times, MERGE into a single entry with full date range
@@ -903,8 +909,8 @@ Return ONLY valid JSON with this exact structure:
 {
   "name": "FULL NAME - extract the candidate's complete name",
   "current_role": "Most recent job title/designation",
-  "email": "Email address - MUST extract if present in text",
-  "phone": "Phone number with country code if available",
+  "email": "Email address - MUST extract if present (look for @ symbol)",
+  "phone": "Phone number with country code - MUST extract if present",
   "linkedin": "Full LinkedIn URL if present",
   "skills": ["Extract ALL technical skills, tools, technologies, soft skills mentioned"],
   "experience": [
@@ -927,26 +933,41 @@ Return ONLY valid JSON with this exact structure:
 
 RULES:
 1. Extract ALL skills - technical, tools, frameworks, languages, soft skills
-2. Phone numbers: Include country code, remove spaces/dashes for consistency
-3. Email: Look carefully in header area and contact sections
+2. Phone numbers: Include country code, common formats: +91-XXXXX, (123) 456-7890
+3. Email: Look carefully throughout the document for @ symbol
 4. Experience: List ALL positions, most recent first
 5. Use empty string "" for missing text fields, empty array [] for missing lists
 6. DO NOT use null values
 7. Return ONLY the JSON, no markdown, no explanations"""
 
-        # Use more CV text for better extraction (increased from 2000 to 4000 chars)
-        cv_text_to_use = cv_text[:4000] if len(cv_text) > 4000 else cv_text
+        # Use more CV text for better extraction (increased to 6000 chars)
+        cv_text_to_use = cv_text[:6000] if len(cv_text) > 6000 else cv_text
         
-        prompt = f"""Extract ALL information from this resume. Pay special attention to contact details (email, phone).
+        # Pre-extract contact info using regex as backup
+        email_match = re.search(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', cv_text)
+        phone_match = re.search(r'(?:\+91[-\s]?)?(?:\d{10}|\d{5}[-\s]?\d{5}|\(\d{3}\)\s?\d{3}[-\s]?\d{4})', cv_text)
+        linkedin_match = re.search(r'linkedin\.com/in/[a-zA-Z0-9-]+', cv_text)
+        
+        backup_email = email_match.group() if email_match else ""
+        backup_phone = phone_match.group() if phone_match else ""
+        backup_linkedin = f"https://{linkedin_match.group()}" if linkedin_match else ""
+        
+        prompt = f"""Extract ALL information from this resume. Pay special attention to contact details.
+
+PRE-DETECTED CONTACT INFO (verify and include if correct):
+- Email found: {backup_email}
+- Phone found: {backup_phone}
+- LinkedIn found: {backup_linkedin}
 
 RESUME TEXT:
 ---
 {cv_text_to_use}
 ---
 
-Parse the resume and return ONLY valid JSON."""
+Parse the resume thoroughly and return ONLY valid JSON. Include the contact info above if it looks correct."""
         
         print(f"[DEBUG] Parsing CV with {len(cv_text)} chars")
+        print(f"[DEBUG] Regex backup - Email: {backup_email}, Phone: {backup_phone}")
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
