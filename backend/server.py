@@ -6509,8 +6509,9 @@ async def get_candidate_interviews(
             detail="Candidate not found"
         )
     
-    # Get job and check tenant
+    # Get job and client for tenant check
     job = await db.jobs.find_one({"job_id": candidate["job_id"]}, {"_id": 0})
+    client = await db.clients.find_one({"client_id": job["client_id"]}, {"_id": 0}) if job else None
     
     if current_user["role"] == "client_user":
         if job and job["client_id"] != current_user["client_id"]:
@@ -6522,7 +6523,7 @@ async def get_candidate_interviews(
     interviews = await db.interviews.find(
         {"candidate_id": candidate_id},
         {"_id": 0}
-    ).sort("created_at", -1).to_list(100)
+    ).sort([("interview_round", 1), ("created_at", -1)]).to_list(100)
     
     result = []
     for interview in interviews:
@@ -6532,10 +6533,16 @@ async def get_candidate_interviews(
             candidate_id=interview["candidate_id"],
             candidate_name=candidate.get("name"),
             job_title=job.get("title") if job else None,
+            company_name=client.get("company_name") if client else None,
             interview_mode=interview["interview_mode"],
             interview_status=interview["interview_status"],
             scheduled_start_time=interview.get("scheduled_start_time"),
-            created_at=interview["created_at"]
+            created_at=interview["created_at"],
+            interview_round=interview.get("interview_round", 1),
+            round_name=interview.get("round_name"),
+            feedback=interview.get("feedback"),
+            rating=interview.get("rating"),
+            invite_sent=interview.get("invite_sent", False)
         ))
     
     return result
