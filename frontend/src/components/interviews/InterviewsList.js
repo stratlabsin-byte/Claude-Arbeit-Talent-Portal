@@ -412,6 +412,26 @@ export const InterviewsList = ({
                         </DropdownMenuItem>
                       </>
                     )}
+                    {interview.interview_status === 'Passed' && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem 
+                          onClick={() => {
+                            setSelectedInterview(interview);
+                            setNextRoundData({
+                              round_name: '',
+                              interview_mode: 'Video',
+                              duration_minutes: 60
+                            });
+                            setShowNextRoundDialog(true);
+                          }}
+                          className="text-green-600 font-medium"
+                        >
+                          <ArrowRight className="h-4 w-4 mr-2" />
+                          Schedule Round {(interview.interview_round || 1) + 1}
+                        </DropdownMenuItem>
+                      </>
+                    )}
                     {!['Completed', 'No Show', 'Cancelled', 'Passed', 'Failed'].includes(interview.interview_status) && (
                       <DropdownMenuItem 
                         onClick={() => handleAction(interview.interview_id, 'cancel')}
