@@ -103,10 +103,12 @@ export const InterviewsListPage = () => {
   };
 
   const filteredInterviews = interviews.filter(interview => {
-    const matchesSearch = 
-      interview.candidate_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      interview.job_title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      interview.company_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    const searchLower = searchTerm.toLowerCase().trim();
+    // If no search term, all interviews match the search criteria
+    const matchesSearch = !searchLower || 
+      interview.candidate_name?.toLowerCase().includes(searchLower) ||
+      interview.job_title?.toLowerCase().includes(searchLower) ||
+      interview.company_name?.toLowerCase().includes(searchLower);
     const matchesStatus = statusFilter === 'ALL' || interview.interview_status === statusFilter;
     return matchesSearch && matchesStatus;
   });
