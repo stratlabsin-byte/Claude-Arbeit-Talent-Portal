@@ -5677,7 +5677,11 @@ async def get_interview(
         selected_slot_id=interview.get("selected_slot_id"),
         created_at=interview["created_at"],
         updated_at=interview["updated_at"],
-        created_by=interview["created_by"]
+        created_by=interview["created_by"],
+        interview_round=interview.get("interview_round", 1),
+        round_name=interview.get("round_name"),
+        feedback=interview.get("feedback"),
+        rating=interview.get("rating")
     )
 
 
