@@ -729,12 +729,16 @@ class InterviewListItem(BaseModel):
     candidate_id: str
     candidate_name: Optional[str] = None
     job_title: Optional[str] = None
+    company_name: Optional[str] = None
     interview_mode: str
     interview_status: str
     scheduled_start_time: Optional[str] = None
     created_at: str
     interview_round: int = 1
     round_name: Optional[str] = None
+    feedback: Optional[str] = None
+    rating: Optional[int] = None
+    invite_sent: bool = False
 
 class InterviewPipelineStats(BaseModel):
     """Interview pipeline statistics for dashboard"""
