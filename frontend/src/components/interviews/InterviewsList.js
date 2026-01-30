@@ -89,12 +89,14 @@ export const InterviewsList = ({
   candidateId, 
   token, 
   onViewInterview,
+  onScheduleNextRound,
   compact = false 
 }) => {
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [showDecisionDialog, setShowDecisionDialog] = useState(false);
+  const [showNextRoundDialog, setShowNextRoundDialog] = useState(false);
   const [selectedInterview, setSelectedInterview] = useState(null);
   const [inviteData, setInviteData] = useState({
     meeting_link: '',
@@ -104,6 +106,12 @@ export const InterviewsList = ({
     auto_create_calendar_event: false
   });
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [creatingNextRound, setCreatingNextRound] = useState(false);
+  const [nextRoundData, setNextRoundData] = useState({
+    round_name: '',
+    interview_mode: 'Video',
+    duration_minutes: 60
+  });
 
   useEffect(() => {
     fetchInterviews();
