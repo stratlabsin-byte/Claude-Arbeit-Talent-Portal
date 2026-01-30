@@ -355,6 +355,26 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Regex backup for email/phone extraction if AI misses
 - Increased CV text processing to 6000 chars
 - Added debug logging for parsing
+- **Note:** Existing candidates need to re-upload CVs to get updated parsing
+
+### Phase 20: Interview List & Multi-Round UI Fixes ✅ (Jan 30, 2026)
+**Interview List Bug Fix (P0):**
+- Fixed critical bug where interview list showed only 5 interviews instead of 16
+- Root cause: `filteredInterviews` logic failed when `searchTerm` was empty and `candidate_name` was null
+- Fix: Added check for empty search term to match all interviews
+- All 16 interviews now display correctly
+
+**Interview List Enhancements:**
+- Added `company_name` field to interview list items
+- Added `feedback`, `rating`, `invite_sent` fields to InterviewListItem model
+- Updated GET `/api/interviews` endpoint to return enhanced fields
+- Updated GET `/api/interviews/{id}` endpoint to return `interview_round`, `round_name`, `feedback`, `rating`
+
+**Multi-Round Interview UI Verified:**
+- InterviewDecision.js component fully working with Pass/Fail/Hire options
+- Scorecard form with 5 categories (Technical Skills, Problem Solving, Communication, Cultural Fit, Experience Relevance)
+- Star ratings (1-5) and detailed feedback fields
+- API integration confirmed working for all decision endpoints
 
 ---
 
@@ -367,6 +387,10 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ### P1 - Status Terminology Update
 - [ ] Refactor candidate status to: Shortlisted, Not Shortlisted, Maybe (from APPROVED/REJECTED)
+
+### P1 - CV Parsing Data Quality
+- [ ] Provide option to re-parse existing candidates with updated AI prompts
+- [ ] Validate Ritu Raj and Mitasree Ghatak CVs with new parsing logic
 
 ### P2 - Backend Refactoring
 - [ ] Split `server.py` into domain routers
@@ -394,7 +418,8 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 │       ├── test_cv_versioning.py
 │       ├── test_interviews.py
 │       ├── test_candidate_portal.py
-│       └── test_p1_p2_features.py
+│       ├── test_p1_p2_features.py
+│       └── test_interview_list_decision.py (NEW)
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/
@@ -405,6 +430,7 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 │   │   │   │   ├── CandidateLogin.js
 │   │   │   │   └── CandidateDashboard.js
 │   │   │   ├── interviews/
+│   │   │   │   ├── InterviewsListPage.js (FIXED)
 │   │   │   │   └── CandidateBookingPage.js (deprecated)
 │   │   │   └── governance/
 │   │   ├── contexts/
@@ -414,6 +440,7 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 │   │       ├── interviews/
 │   │       │   ├── InterviewScheduler.js
 │   │       │   ├── InterviewsList.js
+│   │       │   ├── InterviewDecision.js (VERIFIED)
 │   │       │   └── InterviewPipelineStats.js
 │   │       └── notifications/
 │   │           └── NotificationBell.js
@@ -423,4 +450,4 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 
 ---
 
-Last Updated: January 26, 2026
+Last Updated: January 30, 2026
