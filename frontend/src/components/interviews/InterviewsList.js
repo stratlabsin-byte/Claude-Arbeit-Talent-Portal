@@ -590,6 +590,109 @@ export const InterviewsList = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Schedule Next Round Dialog */}
+      <Dialog open={showNextRoundDialog} onOpenChange={setShowNextRoundDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5 text-green-600" />
+              Schedule Round {selectedInterview ? (selectedInterview.interview_round || 1) + 1 : 2}
+            </DialogTitle>
+            <DialogDescription>
+              Create the next interview round for this candidate.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Previous Round Info */}
+            {selectedInterview && (
+              <div className="p-3 bg-green-50 rounded-lg border border-green-200">
+                <div className="flex items-center gap-2 text-green-800">
+                  <CheckCircle className="h-4 w-4" />
+                  <span className="font-medium">Round {selectedInterview.interview_round || 1} Passed</span>
+                </div>
+                {selectedInterview.rating && (
+                  <p className="text-sm text-green-700 mt-1">
+                    Rating: {'⭐'.repeat(selectedInterview.rating)}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Round Name */}
+            <div className="space-y-2">
+              <Label>Round Name</Label>
+              <Input
+                placeholder={`e.g., Technical Round ${selectedInterview ? (selectedInterview.interview_round || 1) + 1 : 2}, HR Round, Final Round`}
+                value={nextRoundData.round_name}
+                onChange={(e) => setNextRoundData(prev => ({ ...prev, round_name: e.target.value }))}
+              />
+            </div>
+
+            {/* Interview Mode */}
+            <div className="space-y-2">
+              <Label>Interview Mode</Label>
+              <Select 
+                value={nextRoundData.interview_mode}
+                onValueChange={(value) => setNextRoundData(prev => ({ ...prev, interview_mode: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Video">Video Call</SelectItem>
+                  <SelectItem value="Phone">Phone Call</SelectItem>
+                  <SelectItem value="Onsite">In Person</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Duration */}
+            <div className="space-y-2">
+              <Label>Duration</Label>
+              <Select 
+                value={nextRoundData.duration_minutes.toString()}
+                onValueChange={(value) => setNextRoundData(prev => ({ ...prev, duration_minutes: parseInt(value) }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 minutes</SelectItem>
+                  <SelectItem value="45">45 minutes</SelectItem>
+                  <SelectItem value="60">1 hour</SelectItem>
+                  <SelectItem value="90">1.5 hours</SelectItem>
+                  <SelectItem value="120">2 hours</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNextRoundDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleScheduleNextRound}
+              disabled={creatingNextRound}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {creatingNextRound ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <ArrowRight className="h-4 w-4 mr-2" />
+                  Create Round {selectedInterview ? (selectedInterview.interview_round || 1) + 1 : 2}
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
