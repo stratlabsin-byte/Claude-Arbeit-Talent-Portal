@@ -5620,7 +5620,9 @@ async def list_interviews(
             interview_mode=interview["interview_mode"],
             interview_status=interview["interview_status"],
             scheduled_start_time=interview.get("scheduled_start_time"),
-            created_at=interview["created_at"]
+            created_at=interview["created_at"],
+            interview_round=interview.get("interview_round", 1),
+            round_name=interview.get("round_name")
         ))
     
     return result
