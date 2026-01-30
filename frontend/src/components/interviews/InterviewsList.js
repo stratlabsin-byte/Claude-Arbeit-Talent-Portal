@@ -28,7 +28,9 @@ import {
   Award,
   ThumbsUp,
   ThumbsDown,
-  Briefcase
+  Briefcase,
+  ArrowRight,
+  Plus
 } from 'lucide-react';
 import {
   DropdownMenu,
