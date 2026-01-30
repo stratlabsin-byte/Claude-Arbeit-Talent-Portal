@@ -2419,7 +2419,7 @@ async def send_selection_notification(
     )
     
     # Get portal URL from environment
-    portal_url = os.environ.get("FRONTEND_URL", "https://hirematch-52.preview.emergentagent.com")
+    portal_url = os.environ.get("FRONTEND_URL", "https://arbeit-talent.preview.emergentagent.com")
     
     # Generate email
     subject, body = get_candidate_selection_email_template(
@@ -6690,7 +6690,7 @@ async def get_booking_link(
     booking_token = generate_booking_token(interview_id)
     
     # Get the frontend URL from environment or construct it
-    frontend_url = os.environ.get('FRONTEND_URL', 'https://hirematch-52.preview.emergentagent.com')
+    frontend_url = os.environ.get('FRONTEND_URL', 'https://arbeit-talent.preview.emergentagent.com')
     booking_link = f"{frontend_url}/book/{interview_id}/{booking_token}"
     
     return {

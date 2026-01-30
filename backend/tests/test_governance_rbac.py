@@ -9,7 +9,7 @@ import json
 import time
 from typing import Dict, Optional
 
-API_URL = "https://hirematch-52.preview.emergentagent.com/api"
+API_URL = "https://arbeit-talent.preview.emergentagent.com/api"
 
 class RBACTestSuite:
     def __init__(self):

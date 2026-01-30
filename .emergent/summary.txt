@@ -1,121 +1,101 @@
 <analysis>**original_problem_statement:**
-The user wants to build a multi-tenant web app named “Arbeit Talent Portal”. The initial phase involved creating core features like authentication, job and candidate management, and AI-powered resume parsing.
-
-The project has since expanded to include:
-1.  **Full Enterprise Governance:** A comprehensive system for RBAC, detailed audit logging, and an access matrix viewer.
-2.  **Interview Orchestration:** An end-to-end interview management system, including a new  domain model, a workflow for clients to submit interview slots, and a booking page for candidates.
-3.  **Full Notification & Reminder System:** A multi-channel system (Email, SMS, WhatsApp) to notify users of key events like new jobs, status changes, and upcoming interviews.
-4.  **Candidate Portal:** A dedicated, authenticated portal for candidates to register, log in, manage their profiles, and handle their interview scheduling.
+The user wants to build a multi-tenant web app named “Arbeit Talent Portal”. The project has several phases:
+1.  **Core Features:** Authentication, job and candidate management, AI-powered resume parsing.
+2.  **Enterprise Governance:** RBAC, audit logging, access matrix viewer.
+3.  **Interview Orchestration:** End-to-end interview management, including a candidate portal for booking slots.
+4.  **Notification System:** Multi-channel (Email, SMS, WhatsApp) notifications and reminders.
+5.  **Multi-Round Interviews:** A system for clients to advance candidates through multiple interview rounds, provide feedback, and make a final hiring decision.
+6.  **Documentation:** Create database schema and API route documentation.
 
 **PRODUCT REQUIREMENTS:**
--   Clients submit job requirements through the portal.
--   Recruiters are notified via email and in-app notifications about new jobs.
--   Recruiters upload candidate CVs for client review.
--   Clients review and mark candidates as Shortlisted, Not Shortlisted, or Maybe.
--   Clients propose interview slots via a calendar interface.
--   **Candidates must register and log in to a dedicated portal to view and book interview slots.**
--   All parties (recruiter, client, candidate) are notified upon interview confirmation.
--   Automated reminders are sent to candidates via SMS, Email, and WhatsApp before the interview.
+-   Clients submit job requirements.
+-   Recruiters upload candidate CVs; the system parses them and generates an AI summary.
+-   Clients review candidates and propose interview slots.
+-   Candidates register/log in to a dedicated portal to book interview slots.
+-   Clients can move candidates through multiple interview rounds (e.g., Technical, HR).
+-   Clients provide feedback/scorecards after each round.
+-   The final decision is Initiate Hiring.
+-   Notifications are sent for key events (new job, status change, interview booking).
+-   Automated reminders are sent for interviews.
+-   Admins/Recruiters need an interface to manage all users, including candidate portal users.
 
 **User's preferred language**: English
 
 **what currently exists?**
 A full-stack application with a FastAPI backend and React frontend.
--   **Core Features:** All original core features are functional.
--   **Candidate Portal:** A complete, authenticated portal for candidates is now live. It includes registration, login, a dashboard for viewing upcoming interviews, and a mandatory password change on first login.
--   **CV Parsing & AI Story Generation:** The backend can now parse PDF and DOCX files, extracting contact information, skills, and experience more accurately. The AI prompts have been improved to generate realistic job fit scores and deduplicated career timelines, fixing previous hallucination issues.
--   **Notification System (Phase 2):** The system now handles candidate selection. An admin/recruiter can send a selection notification which creates a portal account for the candidate and emails them temporary credentials. Email templates for interview invitations have also been created.
--   **UI/UX Enhancements:** A new All Candidates page with search and filtering has been added. Candidate cards now display the job position they applied for.
+-   **Core Features:** Authentication, job/client/candidate management, and a candidate portal are functional.
+-   **CV Parsing V3:** The backend has updated AI prompts and regex fallbacks to improve parsing accuracy and reduce AI hallucination, though user reports indicate it is still not working as expected.
+-   **Candidate Portal Management:** A new admin page () has been created for viewing and managing candidate portal users, including actions like resetting passwords.
+-   **Notification System:** The backend now triggers email notifications on candidate status changes and interview bookings.
+-   **Multi-Round Interviews (Backend):** The backend supports a multi-round interview process. The  model now includes , and new endpoints exist to , , and .
+-   **Documentation:** Initial documentation for the database schema and API reference has been created in the  directory.
 
 **Last working item**:
--   **Last item agent was working:** The agent was implementing a series of UI/UX and functionality enhancements based on user feedback and screenshots. This includes:
-    1.  Making dashboard summary cards (Clients, Jobs, Candidates, Interviews) clickable links.
-    2.  Adding a delete candidate feature.
-    3.  Overhauling the Client Details page to show more information and allow editing/deleting of client users.
+-   **Last item agent was working:** The agent was debugging the  page. The user reported that the page showed 1 Interview while the backend was returning 16. The agent identified that the  in  was missing the Passed and Failed statuses, which was likely breaking the rendering logic for interviews with those statuses. The agent added the missing statuses and was about to verify the fix.
 -   **Status:** IN PROGRESS
 -   **Agent Testing Done:** N
 -   **Which testing method agent to use?** both
 -   **User Testing Done:** N
 
 **All Pending/In progress Issue list**:
-There are no pending bugs. All user-reported issues from the session have been addressed.
+-   **Issue 1: (P0) Interview list page is not displaying all interviews**
+    -   **Description:** The  page only shows a subset of interviews (or just one), even though the backend API returns the full list. This seems to be a frontend rendering or filtering bug.
+    -   **Attempted fixes:** The agent added Passed and Failed statuses to the  in , suspecting this was causing interviews with those statuses to be skipped during rendering. This fix has not been tested.
+    -   **Next debug checklist:**
+        1.  Restart the frontend/backend and take a screenshot of the  page to confirm if the last fix worked.
+        2.  If not, add  statements in  to inspect the  array before and after the  logic ().
+        3.  Inspect the  component to ensure it doesn't have any logic that would prevent rendering if some data is missing.
+    -   **Why fix this issue and what will be achieved with the fix?** This is a critical bug blocking the user from viewing and managing all interviews.
+    -   **Status:** IN PROGRESS
+    -   **Is recurring issue?** N
+    -   **Should Test frontend/backend/both after fix?** frontend
+    -   **Blocked on other issue:** No.
+
+-   **Issue 2: (P1) Inaccurate CV Parsing and Job Fit Score**
+    -   **Description:** The user reported that the AI is still not working correctly. It hallucinates career transitions (e.g., claiming a Risk Analyst is transitioning into manual QA) and assigns an unrealistically high job fit score (45%) for a clear mismatch. It also failed to parse another provided CV ().
+    -   **Attempted fixes:** The agent updated the AI prompts in  to be stricter and added regex fallbacks for contact information.
+    -   **Next debug checklist:**
+        1.  Delete the existing candidate profiles for Ritu Raj and Mitasree Ghatak from the database.
+        2.  Re-upload their CVs (, ) to test the latest parsing logic (V3).
+        3.  Check the generated AI story and job fit score for Ritu Raj. It should not mention QA and the score should be low.
+        4.  Check if Mitasree Ghatak's contact info (email: mghatak2712@gmail.com, phone: 9163492928) is correctly extracted.
+    -   **Why fix this issue and what will be achieved with the fix?** This is a core feature of the application and a recurring source of user frustration. A reliable parsing engine is critical.
+    -   **Status:** IN PROGRESS
+    -   **Is recurring issue?** Y
+    -   **Should Test frontend/backend/both after fix?** backend
+    -   **Blocked on other issue:** No.
 
 **In progress Task List**:
--   **Task 1: Complete UI/UX & Functionality Enhancements (P0)**
-    -   **Description:** Finalize the implementation of user-requested improvements for dashboards and client/candidate management.
-    -   **Where to resume:** The agent has created the necessary frontend files (, ) and modified several components (, , ) to add the UI elements. However, the work is incomplete.
-        1.  **Backend for Client Management:** The backend needs to be updated. The  page was rewritten with new fields (address, website, etc.) and user management functions (edit/delete user), but the corresponding API endpoints and database models do not exist yet.
-        2.  **Testing:** Thoroughly test all the new clickable links on the Admin and Client dashboards to ensure they navigate correctly (e.g., ).
-        3.  **Testing:** Test the new Delete Candidate functionality from the  page.
-    -   **What will be achieved with this?** A more interactive and functional UI for admins and clients, and the ability to fully manage clients and candidates as requested.
+-   **Task 1: (P0) Implement Frontend for Multi-Round Interview Flow**
+    -   **Description:** The user requested a UI for the multi-round interview flow, including Pass/Fail/Hire buttons on the interview detail view and an interview scorecard template for interviewers.
+    -   **Where to resume:** The agent created a new component  and added action items to the dropdown in . However, this is incomplete.
+        -   The  component needs to be fully implemented with a form for feedback/rating (the scorecard).
+        -   The API calls for , , and  need to be wired to the buttons in the dialog.
+        -   The UI in  needs to be polished to correctly show the round number and decision buttons.
+    -   **What will be achieved with this?** This will complete the multi-round interview feature, allowing clients to manage the entire interview lifecycle from the UI.
     -   **Status:** IN PROGRESS
     -   **Should Test frontend/backend/both after fix?** both
-    -   **Blocked on something:** No.
+    -   **Blocked on something:** Blocked by **Issue 1**, as the UI to access these actions is on the broken interview list page.
 
 **Upcoming and Future Tasks**
 -   **Upcoming Tasks:**
-    -   **(P0) Implement Interview Invitation Flow:**
-        -   The backend now has an endpoint to send interview invitation emails and can use the Google Calendar API key. The frontend has a UI to trigger this. This flow needs to be fully wired and tested end-to-end. This includes creating the meeting link (manually or automatically) and sending the templated email.
-    -   **(P1) Implement Reminder Engine:**
-        -   Integrate a service like Twilio (via the Pica API) to send automated SMS and WhatsApp reminders for scheduled interviews.
-    -   **(P1) Update Candidate Status Terminology:**
-        -   Refactor the candidate status logic and UI to use Shortlisted, Not Shortlisted, and Maybe, replacing the current APPROVED and REJECTED states.
+    -   **(P1) Implement Reminder Engine:** Integrate a service like Twilio to send automated SMS and WhatsApp reminders for scheduled interviews.
+    -   **(P1) Update Candidate Status Terminology:** Refactor the candidate status logic and UI to use Shortlisted, Not Shortlisted, and Maybe, replacing older statuses.
 -   **Future Tasks:**
-    -   **Backend Refactoring:** Decompose the monolithic  into smaller modules.
+    -   **Backend Refactoring:** Decompose the monolithic  into smaller, domain-specific modules (e.g., , ).
     -   **Deprecate Public Booking Page:** Remove the old public, token-based booking page ().
-    -   **UI/UX Polish:** Conduct a final review of the application's UI/UX.
+    -   **Notification Center:** Implement a UI element (e.g., bell icon) to show a list of in-app notifications.
 
 **Completed work in this session**
--   **Candidate Portal Implemented:** Created a fully functional and authenticated candidate portal with registration, login, and a password-change-on-first-login flow.
--   **CV Parsing Engine V2:**
-    -   Added support for parsing PDF (usage: pdfplumber [-h] [--structure | --structure-text]
-                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
-                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
-                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
-                  [--laparams LAPARAMS] [--precision PRECISION]
-                  [--pages PAGES [PAGES ...]] [--indent INDENT]
-                  [infile]
-
-positional arguments:
-  infile
-
-options:
-  -h, --help            show this help message and exit
-  --structure           Write the structure tree as JSON. All other arguments
-                        except --pages, --laparams, and --indent will be
-                        ignored
-  --structure-text      Write the structure tree as JSON including text
-                        contents. All other arguments except --pages,
-                        --laparams, and --indent will be ignored
-  --format {csv,json,text}
-  --types TYPES [TYPES ...]
-  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
-                        Include *only* these object attributes in output.
-  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
-                        Exclude these object attributes from output.
-  --laparams LAPARAMS
-  --precision PRECISION
-  --pages PAGES [PAGES ...]
-  --indent INDENT       Indent level for JSON pretty-printing.) and DOCX () files.
-    -   Fixed bugs where AI was hallucinating job roles (e.g., Manual QA Tester for a Progress 4GL Developer).
-    -   Improved extraction of Name, Email, Phone, LinkedIn, Skills, and Experience.
-    -   Fixed bug causing duplicate timeline entries.
-    -   AI Job Fit score is now more realistic and not a fixed value.
--   **Candidate Selection Notification Flow:**
-    -   Added a Send Selection Notification button for admins/recruiters.
-    -   This action now automatically creates a candidate portal account, generates a temporary password, and emails the credentials to the candidate.
-    -   The candidate status is automatically updated to SHORTLISTED upon sending the notification.
-    -   Fixed a  bug during password reset.
-    -   Fixed an emoji encoding issue in the email subject line.
--   **New All Candidates Page:**
-    -   Created a unified page at  to view all candidates across all jobs.
-    -   Implemented search and filtering by status and job.
-    -   Made dashboard Candidates cards link to this new page.
--   **UI/UX Fixes:**
-    -   Fixed an issue where candidate cards appeared blank by deleting corrupted data and adding a UI fallback.
-    -   Added a prominent Applied for: [Job Title] badge to each candidate card on the list page.
-    -   Diagnosed user confusion stemming from browser cache and accessing incorrect preview URLs.
-    -   Fixed navigation issue where clicking Candidates on the dashboard led to the jobs list instead of a candidate list.
+-   **Client Management Backend:** Extended the  model and implemented API endpoints for updating client details and managing client users (create, update, delete).
+-   **Client User Auth Flow:** Implemented email editing for client users, which triggers a welcome email and enforces a password change on first login.
+-   **Navigation & UI Fixes:** Fixed Back to Dashboard links and corrected the interview pipeline status filtering logic (Awaiting Confirmation vs Awaiting Candidate Confirmation).
+-   **Candidate Portal Management:** Created a new page () with backend endpoints for admins to view and manage candidate portal users.
+-   **Notification System Expansion:** Implemented backend logic to send notifications upon candidate status changes and interview bookings.
+-   **Multi-Round Interview Backend:** Extended the  model and created API endpoints to support moving to the next round, rejecting a candidate, or initiating the hiring process.
+-   **Documentation:** Created  and  in .
+-   **CV Parsing V3:** Attempted to improve CV parsing by updating AI prompts in  to be stricter about facts and prevent hallucination.
+-   **Multi-Round Interview UI (Initial):** Created  and added Pass/Fail buttons to the interview list.
 
 **Earlier issues found/mentioned but not fixed**
 -   **Issue 1: Linter Errors in **
@@ -125,7 +105,7 @@ options:
     -   **Is recurring issue?** N
 
 **Known issue recurrence from previous fork**
-None.
+- None.
 
 **Code Architecture**
 
@@ -134,7 +114,7 @@ None.
 -   **Backend:** FastAPI, Pydantic, JWT.
 -   **Frontend:** React, Tailwind CSS, shadcn/ui.
 -   **Database:** MongoDB.
--   **Notifications:** Pica Passthrough API (Gmail, Google Calendar planned).
+-   **Notifications:** Pica Passthrough API (Gmail, Google Calendar).
 -   **CV Parsing:** usage: pdfplumber [-h] [--structure | --structure-text]
                   [--format {csv,json,text}] [--types TYPES [TYPES ...]]
                   [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
@@ -163,111 +143,84 @@ options:
   --laparams LAPARAMS
   --precision PRECISION
   --pages PAGES [PAGES ...]
-  --indent INDENT       Indent level for JSON pretty-printing. and  for file content extraction.
--   **Authentication:** Two separate JWT flows (Internal Users, Candidates).
+  --indent INDENT       Indent level for JSON pretty-printing., , OpenAI.
 
 **key DB schema**
--   **candidate_portal_users:** 
--   **clients:** (Needs expansion) 
--   **client_users:** (Needs expansion) 
+-   **interviews:** Added .
+-   **clients:** Expanded with .
+-   **users:**  is now used for client users as well.
 
 **changes in tech stack**
--   Added usage: pdfplumber [-h] [--structure | --structure-text]
-                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
-                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
-                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
-                  [--laparams LAPARAMS] [--precision PRECISION]
-                  [--pages PAGES [PAGES ...]] [--indent INDENT]
-                  [infile]
-
-positional arguments:
-  infile
-
-options:
-  -h, --help            show this help message and exit
-  --structure           Write the structure tree as JSON. All other arguments
-                        except --pages, --laparams, and --indent will be
-                        ignored
-  --structure-text      Write the structure tree as JSON including text
-                        contents. All other arguments except --pages,
-                        --laparams, and --indent will be ignored
-  --format {csv,json,text}
-  --types TYPES [TYPES ...]
-  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
-                        Include *only* these object attributes in output.
-  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
-                        Exclude these object attributes from output.
-  --laparams LAPARAMS
-  --precision PRECISION
-  --pages PAGES [PAGES ...]
-  --indent INDENT       Indent level for JSON pretty-printing. and  to the backend for CV parsing.
+-   No new technologies added.
 
 **All files of reference**
--   : Heavily modified with new CV parsing logic, AI prompts, and numerous new endpoints for candidate management and notifications.
--   : Updated with new email templates for candidate selection and interview invites.
--   : New page to list all candidates.
--   : Updated with Send Notification and Delete buttons.
--   : Updated to handle the mandatory password change flow.
--   : Updated with clickable cards.
--   : Completely rewritten with a more detailed UI; **backend support is missing**.
--   : New page to list all interviews.
--   : Updated to include a dialog for sending manual interview invites.
+-   : Heavily modified with multi-round interview logic, new admin endpoints, notification triggers, and updated AI prompts.
+-   : **Currently broken.** Contains filtering logic that needs debugging.
+-   : Modified to include UI for multi-round decisions.
+-   : New admin page for managing candidate portal users.
+-   : Updated to handle client user email edits.
+-   : New documentation file.
+-   : New documentation file.
 
 **Areas that need refactoring**:
--   The  file is now extremely large and urgently needs to be broken down into domain-specific modules.
--   The newly rewritten  requires significant backend work to become functional.
+-    is critically oversized and needs to be broken into modules.
+-   The frontend state management for interviews across  and  is becoming complex and could benefit from a centralized state solution or context.
 
 **key api endpoints**
--   : Creates a portal account and sends credentials.
--   : For the first-time password reset flow.
--   : Fetches all candidates for the new  page.
--   : Deletes a candidate.
--   : Sends an interview invitation email.
--   (Needs implementation) Endpoints for updating client details and managing client users.
+-   : Moves candidate to the next interview round.
+-   : Marks a candidate as selected for hiring.
+-   : Marks an interview as failed and rejects the candidate.
+-   : Lists all users in the candidate portal (Admin only).
+-   : Updates a candidate portal user (Admin only).
+-   : Updated to handle email changes and trigger notifications.
+-   : New endpoint for client users to change their initial password.
 
 **Critical Info for New Agent**
--   **Priority 1:** Finish the UI enhancements from the last user request. This primarily involves building the **backend logic** for the new  page (updating client info, adding/editing/deleting client users).
--   **Priority 2:** Wire up and test the complete interview invitation flow. The frontend UI and backend endpoint stubs are there, but the full logic (including Google Calendar integration) needs to be implemented and verified.
--   The user has previously been confused by browser caching and using incorrect preview URLs. Be prepared to gently guide them to hard-refresh or use the correct link if they report that the UI is not updating.
--   The application now has two distinct user-facing portals: the main app for Admin/Client/Recruiter roles and the Candidate Portal for applicants.
+-   **Top Priority:** Fix the user-facing bugs. Start with **Issue 1** (broken  page) as it blocks other work. Then, immediately address **Issue 2** (CV parsing) as it's a recurring pain point for the user.
+-   The backend for multi-round interviews is mostly done, but the frontend is incomplete and buggy. Do not assume the UI works.
+-   The user has provided specific CVs (, ) for testing the parsing. Use them to validate your fixes.
+-   After fixing the immediate bugs, the next step is to complete the UI for the multi-round interview flow as described in **Task 1**.
 
 **documents and test reports created in this job**
--    (updated multiple times)
 -   
+-   
+-   
+-   
+-    (updated multiple times)
 
 **Last 10 User Messages and any pending HUMAN messages**
-1.  **User:** Requested to add the Applied for job position to candidate cards. (Completed)
-2.  **User:** Initiated the implementation of the full notification and candidate selection flow. (Completed)
-3.  **User:** Reported bugs: password reset error (Internal Server Error) and garbled emoji in email subject. Requested an interview invitation email template and Google Calendar integration. (Completed)
-4.  **User:** Provided screenshots and asked to make dashboard stat cards clickable to view underlying data. (In Progress)
-5.  **User:** Pointed out the lack of a delete candidate option. (In Progress)
-6.  **User:** Requested more detailed fields and edit capabilities for Client and Client User details. (In Progress)
-7.  **User:** Asked why clicking Candidates on the homepage leads to Job Requirements. (Completed)
-8.  **User:** Reported duplicate timeline entries for a candidate (Tinu Tiwari) and that the client panel was not showing updated data. (Completed - identified as user viewing wrong URL).
-9.  **User:** Reported blank candidate cards and incorrect fit scores after uploading a new CV. (Completed)
-10. **User:** Reported several issues with AI parsing: incorrect story, fixed job fit score, and missing data from the CV. (Completed)
+1.  **User:** Asks for multi-round interview flow and documentation. (Agent implemented backend and created docs).
+2.  **User:** Asks for frontend for multi-round flow (Pass/Fail/Hire buttons, scorecard). Reports major CV parsing issues with two specific examples (Ritu Raj, Mitasree Ghatak) and incorrect job fit score. (Agent attempted fixes).
+3.  **User:** Reports something is not working with a screenshot of the interview list page showing only one item. Asks for a complete explanation of the application flow. (Agent provided a detailed flow explanation).
+4.  **Agent:** Started debugging the interview list page, suspecting a filter issue.
+5.  **Agent:** Found that  was missing Passed and Failed statuses and applied a fix. (Last action taken).
 
 **Project Health Check:**
--   **Broken:** The Client Detail page is broken as it was rewritten on the frontend without the necessary backend support.
--   **Mocked:** SMS/WhatsApp notifications are planned but not implemented.
+-   **Broken:**
+    -   The main interviews list page () is not displaying all data correctly.
+    -   The AI CV Parsing engine is still inaccurate according to user reports, failing on specific examples.
+    -   The frontend for the multi-round interview decision flow is incomplete.
+-   **Mocked:**
+    -   SMS/WhatsApp notifications via Twilio are planned but not implemented.
 
 **3rd Party Integrations**
 -   **OpenAI:** Uses a User-provided API Key for resume parsing.
 -   **Pica Passthrough API:**
-    -   **Gmail:** Configured and working for sending notifications.
-    -   **Google Calendar:** API key is present in , ready for integration into the interview scheduling flow.
+    -   **Gmail:** Configured and used for email notifications.
+    -   **Google Calendar:** Integrated for creating calendar events for interviews.
     -   **Twilio (SMS/WhatsApp):** Planned, not implemented.
 
 **Testing status**
--   **Testing agent used after significant changes:** YES (for Candidate Portal).
+-   **Testing agent used after significant changes:** YES, but not for the most recent features (multi-round interviews, CV parsing V3).
 -   **Troubleshoot agent used after agent stuck in loop:** NO
--   **Test files created:** None.
--   **Known regressions:** None.
+-   **Test files created:** 
+-   **Known regressions:** The interview list page appears to have regressed and is now a critical bug.
 
 **Credentials to test flow:**
 -   **Admin:**  / 
 -   **Client:**  / 
--   **Candidate:** Accounts are now created automatically via the Send Selection Notification feature. The temporary password will be sent to the candidate's email.
+-   **Candidate:** Accounts are created automatically or via the admin Candidate Portal Management page.
 
 **What agent forgot to execute**
--   The agent rewrote the  page to add significant new functionality (editing client details, managing client users) but did not implement any of the required backend models or API endpoints to support it. This is the most critical piece of unfinished work.</analysis>
+-   The agent did not verify the V3 CV parsing fix using the specific PDFs the user provided. This is a critical missed step.
+-   The frontend implementation for the multi-round interview flow was started but left incomplete and likely buggy. A full implementation and testing cycle is needed.</analysis>
