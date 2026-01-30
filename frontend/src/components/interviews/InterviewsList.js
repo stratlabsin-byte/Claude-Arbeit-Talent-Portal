@@ -210,6 +210,49 @@ export const InterviewsList = ({
     }
   };
 
+  const handleScheduleNextRound = async () => {
+    if (!selectedInterview) return;
+    
+    setCreatingNextRound(true);
+    try {
+      const nextRound = (selectedInterview.interview_round || 1) + 1;
+      const response = await axios.post(
+        `${API}/interviews`,
+        {
+          job_id: selectedInterview.job_id,
+          candidate_id: candidateId,
+          interview_round: nextRound,
+          round_name: nextRoundData.round_name || `Round ${nextRound}`,
+          interview_mode: nextRoundData.interview_mode,
+          interview_duration: nextRoundData.duration_minutes,
+          time_zone: 'IST (Indian Standard Time)',
+          proposed_slots: []
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      
+      toast.success(`Round ${nextRound} interview created! Now add time slots.`);
+      setShowNextRoundDialog(false);
+      setSelectedInterview(null);
+      setNextRoundData({
+        round_name: '',
+        interview_mode: 'Video',
+        duration_minutes: 60
+      });
+      fetchInterviews();
+      
+      // If there's a callback for scheduling, call it with the new interview
+      if (onScheduleNextRound) {
+        onScheduleNextRound(response.data);
+      }
+    } catch (error) {
+      console.error('Failed to create next round:', error);
+      toast.error(error.response?.data?.detail || 'Failed to create next round interview');
+    } finally {
+      setCreatingNextRound(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
