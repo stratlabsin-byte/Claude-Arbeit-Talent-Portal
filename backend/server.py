@@ -5614,6 +5614,7 @@ async def list_interviews(
         # Get candidate and job names
         candidate = await db.candidates.find_one({"candidate_id": interview["candidate_id"]}, {"_id": 0, "name": 1})
         job = await db.jobs.find_one({"job_id": interview["job_id"]}, {"_id": 0, "title": 1})
+        client = await db.clients.find_one({"client_id": interview["client_id"]}, {"_id": 0, "company_name": 1})
         
         result.append(InterviewListItem(
             interview_id=interview["interview_id"],
@@ -5621,12 +5622,16 @@ async def list_interviews(
             candidate_id=interview["candidate_id"],
             candidate_name=candidate.get("name") if candidate else None,
             job_title=job.get("title") if job else None,
+            company_name=client.get("company_name") if client else None,
             interview_mode=interview["interview_mode"],
             interview_status=interview["interview_status"],
             scheduled_start_time=interview.get("scheduled_start_time"),
             created_at=interview["created_at"],
             interview_round=interview.get("interview_round", 1),
-            round_name=interview.get("round_name")
+            round_name=interview.get("round_name"),
+            feedback=interview.get("feedback"),
+            rating=interview.get("rating"),
+            invite_sent=interview.get("invite_sent", False)
         ))
     
     return result
