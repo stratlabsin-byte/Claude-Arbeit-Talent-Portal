@@ -24,7 +24,9 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
-  Send
+  Send,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -35,6 +37,8 @@ const STATUS_CONFIG = {
   'Confirmed': { color: 'bg-blue-100 text-blue-800 border-blue-200', icon: CheckCircle },
   'Scheduled': { color: 'bg-green-100 text-green-800 border-green-200', icon: Calendar },
   'Completed': { color: 'bg-teal-100 text-teal-800 border-teal-200', icon: CheckCircle },
+  'Passed': { color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: ThumbsUp },
+  'Failed': { color: 'bg-rose-100 text-rose-800 border-rose-200', icon: ThumbsDown },
   'No Show': { color: 'bg-red-100 text-red-800 border-red-200', icon: XCircle },
   'Cancelled': { color: 'bg-gray-100 text-gray-800 border-gray-200', icon: XCircle }
 };
