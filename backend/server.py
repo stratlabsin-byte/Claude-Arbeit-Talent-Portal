@@ -428,6 +428,13 @@ class ParsedResume(BaseModel):
     experience: list[dict] = []
     education: list[dict] = []
     summary: Optional[str] = None
+    # New fields for comprehensive extraction
+    current_company: Optional[str] = None
+    total_experience_years: Optional[float] = None
+    notice_period: Optional[str] = None
+    current_ctc: Optional[str] = None
+    expected_ctc: Optional[str] = None
+    current_location: Optional[str] = None
 
 class CandidateStory(BaseModel):
     headline: str = "Candidate Profile"
