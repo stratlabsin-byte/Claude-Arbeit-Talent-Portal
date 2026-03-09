@@ -1022,10 +1022,15 @@ Parse the resume thoroughly and return ONLY valid JSON. Include the contact info
             print(f"[DEBUG] Email: {parsed_data.get('email')}, Phone: {parsed_data.get('phone')}")
             print(f"[DEBUG] Skills count: {len(parsed_data.get('skills', []))}")
             
-            # Handle null values
-            for key in ['name', 'current_role', 'email', 'phone', 'linkedin', 'summary']:
+            # Handle null values for string fields
+            for key in ['name', 'current_role', 'email', 'phone', 'linkedin', 'summary', 
+                        'current_company', 'current_location', 'notice_period', 'current_ctc', 'expected_ctc']:
                 if parsed_data.get(key) is None:
                     parsed_data[key] = "" if key != 'name' else "Candidate"
+            
+            # Handle null for numeric field
+            if parsed_data.get('total_experience_years') is None:
+                parsed_data['total_experience_years'] = 0.0
             
             # Use regex backup for contact info if AI missed it
             if not parsed_data.get('email') and backup_email:
@@ -1037,6 +1042,11 @@ Parse the resume thoroughly and return ONLY valid JSON. Include the contact info
             if not parsed_data.get('linkedin') and backup_linkedin:
                 parsed_data['linkedin'] = backup_linkedin
                 print(f"[DEBUG] Using regex backup linkedin: {backup_linkedin}")
+            
+            # Extract current_company from experience if not provided
+            if not parsed_data.get('current_company') and parsed_data.get('experience'):
+                first_exp = parsed_data['experience'][0] if parsed_data['experience'] else {}
+                parsed_data['current_company'] = first_exp.get('company', '')
             
             # Ensure lists are not None
             for key in ['skills', 'experience', 'education']:
