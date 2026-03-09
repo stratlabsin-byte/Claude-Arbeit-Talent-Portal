@@ -376,6 +376,40 @@ Arbeit Talent Portal is a multi-tenant web application for recruitment managemen
 - Star ratings (1-5) and detailed feedback fields
 - API integration confirmed working for all decision endpoints
 
+### Phase 21: Bulk CV Upload & Export Features ✅ (Mar 9, 2026)
+**Bulk CV Upload:**
+- New `/api/candidates/bulk-upload` endpoint for uploading multiple CVs at once
+- Drag-and-drop interface in `BulkUploadModal.js` component
+- Supports PDF, DOC, DOCX, TXT files (max 10MB each)
+- Progress tracking and result summary (successful/failed counts)
+- Job selection dropdown in All Candidates page header
+
+**CSV Export:**
+- New `/api/jobs/{job_id}/candidates/export` endpoint for CSV export
+- Export button appears when filtering by specific job in All Candidates page
+- Exports all candidate details including new fields:
+  - Name, Email, Phone, Current Company, Current Role
+  - Total Experience (Years), Relevant Experience (Years)
+  - Job Fit Score (%), Notice Period
+  - Current CTC, Expected CTC
+  - Ready to Relocate, Current Location
+  - Status, Skills, LinkedIn, Created At
+
+**New Candidate Fields Added:**
+- `current_company` - Current employer name
+- `total_experience_years` - Total work experience in years
+- `relevant_experience_years` - Experience relevant to job requirements
+- `notice_period` - e.g., "30 days", "60 days", "Immediate"
+- `current_ctc` - Current salary/CTC
+- `expected_ctc` - Expected salary
+- `ready_to_relocate` - Boolean
+- `current_location` - City/State/Country
+
+**Professional Details Section:**
+- New section on Candidate Detail page showing all professional fields
+- Includes CTC comparison (Current vs Expected) with color-coded display
+- Job Fit Score with color coding (green >= 70%, yellow >= 40%, red < 40%)
+
 ---
 
 ## Upcoming Tasks
