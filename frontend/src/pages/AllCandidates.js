@@ -23,6 +23,8 @@ export const AllCandidates = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [jobFilter, setJobFilter] = useState('ALL');
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
+  const [selectedJobForUpload, setSelectedJobForUpload] = useState(null);
 
   useEffect(() => {
     fetchAllData();
