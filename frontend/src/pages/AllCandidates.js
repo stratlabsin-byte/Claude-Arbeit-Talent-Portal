@@ -311,6 +311,18 @@ export const AllCandidates = () => {
           </div>
         )}
       </main>
+
+      {/* Bulk Upload Modal */}
+      <BulkUploadModal
+        open={showBulkUpload}
+        onClose={() => {
+          setShowBulkUpload(false);
+          setSelectedJobForUpload(null);
+        }}
+        onSuccess={() => fetchAllData()}
+        jobId={selectedJobForUpload?.job_id}
+        job={selectedJobForUpload}
+      />
     </div>
   );
 };
