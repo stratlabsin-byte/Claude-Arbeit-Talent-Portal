@@ -359,6 +359,72 @@ export const CandidateDetail = () => {
           </CardHeader>
         </Card>
 
+        {/* Professional Details Card - New */}
+        <Card className="mb-6 shadow-xl border-0 overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-slate-700 to-slate-600 text-white py-3">
+            <CardTitle className="text-lg">Professional Details</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Current Company</p>
+                <p className="font-medium text-gray-800">{candidate.current_company || '-'}</p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Current Role</p>
+                <p className="font-medium text-gray-800">{candidate.current_role || '-'}</p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Location</p>
+                <p className="font-medium text-gray-800">{candidate.current_location || '-'}</p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Total Experience</p>
+                <p className="font-medium text-gray-800">
+                  {candidate.total_experience_years ? `${candidate.total_experience_years} years` : '-'}
+                </p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Relevant Experience</p>
+                <p className="font-medium text-gray-800">
+                  {candidate.relevant_experience_years ? `${candidate.relevant_experience_years} years` : '-'}
+                </p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Job Fit Score</p>
+                <p className={`font-bold ${
+                  (candidate.job_fit_score || candidate.ai_story?.fit_score) >= 70 ? 'text-green-600' :
+                  (candidate.job_fit_score || candidate.ai_story?.fit_score) >= 40 ? 'text-yellow-600' :
+                  'text-red-600'
+                }`}>
+                  {candidate.job_fit_score || candidate.ai_story?.fit_score || '-'}%
+                </p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Notice Period</p>
+                <p className="font-medium text-gray-800">{candidate.notice_period || '-'}</p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Ready to Relocate</p>
+                <p className="font-medium text-gray-800">
+                  {candidate.ready_to_relocate === true ? 'Yes' : 
+                   candidate.ready_to_relocate === false ? 'No' : '-'}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <div className="p-3 bg-blue-50 rounded-lg">
+                <p className="text-xs text-blue-600 uppercase tracking-wide">Current CTC</p>
+                <p className="font-semibold text-blue-800">{candidate.current_ctc || '-'}</p>
+              </div>
+              <div className="p-3 bg-green-50 rounded-lg">
+                <p className="text-xs text-green-600 uppercase tracking-wide">Expected CTC</p>
+                <p className="font-semibold text-green-800">{candidate.expected_ctc || '-'}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* AI Story Section */}
         <Card className="mb-6 shadow-xl border-0 overflow-hidden transition-all hover:shadow-2xl">
           <CardHeader
