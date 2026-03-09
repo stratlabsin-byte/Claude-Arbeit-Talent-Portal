@@ -33,6 +33,8 @@ from notification_service import (
     send_client_user_welcome_email
 )
 
+logger = logging.getLogger(__name__)
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -42,7 +44,10 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 # JWT Configuration
-JWT_SECRET = os.environ.get('JWT_SECRET', 'arbeit-secret-key-change-in-production')
+JWT_SECRET = os.environ.get('JWT_SECRET')
+if not JWT_SECRET:
+    logging.warning("JWT_SECRET not set - using insecure default. Set JWT_SECRET env var in production!")
+    JWT_SECRET = 'arbeit-secret-key-change-in-production'
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRATION_HOURS = 24
 
@@ -108,7 +113,7 @@ async def send_candidate_status_change_notification(
         await db.notifications.insert_one(notification_doc)
         
     except Exception as e:
-        print(f"Failed to send status change notification: {e}")
+        logger.error(f"Failed to send status change notification: {e}")
 
 
 async def send_interview_booking_notification(
@@ -181,7 +186,7 @@ async def send_interview_booking_notification(
         await db.notifications.insert_one(notification_doc)
         
     except Exception as e:
-        print(f"Failed to send interview booking notification: {e}")
+        logger.error(f"Failed to send interview booking notification: {e}")
 
 # Create the main app
 app = FastAPI()
@@ -841,7 +846,7 @@ async def extract_text_from_cv(file: UploadFile) -> str:
                     page_text = page.extract_text()
                     if page_text:
                         extracted_text += page_text + "\n"
-            print(f"[DEBUG] Extracted {len(extracted_text)} chars from PDF")
+            logger.debug(f"[DEBUG] Extracted {len(extracted_text)} chars from PDF")
             
         elif filename.endswith('.docx'):
             # Extract text from DOCX
@@ -854,7 +859,7 @@ async def extract_text_from_cv(file: UploadFile) -> str:
                     for cell in row.cells:
                         extracted_text += cell.text + " "
                     extracted_text += "\n"
-            print(f"[DEBUG] Extracted {len(extracted_text)} chars from DOCX")
+            logger.debug(f"[DEBUG] Extracted {len(extracted_text)} chars from DOCX")
             
         elif filename.endswith('.doc'):
             # For .doc files, try basic decoding
@@ -862,20 +867,20 @@ async def extract_text_from_cv(file: UploadFile) -> str:
                 extracted_text = file_content.decode('utf-8', errors='ignore')
             except:
                 extracted_text = file_content.decode('latin-1', errors='ignore')
-            print(f"[DEBUG] Extracted {len(extracted_text)} chars from DOC (basic)")
+            logger.debug(f"[DEBUG] Extracted {len(extracted_text)} chars from DOC (basic)")
             
         elif filename.endswith(('.txt', '.rtf')):
             # Plain text files
             extracted_text = file_content.decode('utf-8', errors='ignore')
-            print(f"[DEBUG] Extracted {len(extracted_text)} chars from text file")
+            logger.debug(f"[DEBUG] Extracted {len(extracted_text)} chars from text file")
             
         else:
             # Try UTF-8 decoding as fallback
             extracted_text = file_content.decode('utf-8', errors='ignore')
-            print(f"[DEBUG] Fallback text extraction: {len(extracted_text)} chars")
+            logger.debug(f"[DEBUG] Fallback text extraction: {len(extracted_text)} chars")
     
     except Exception as e:
-        print(f"[ERROR] Text extraction failed: {e}")
+        logger.error(f"[ERROR] Text extraction failed: {e}")
         extracted_text = f"CV Upload - {file.filename}"
     
     # Clean up extracted text
@@ -1024,21 +1029,21 @@ RESUME TEXT:
 
 Parse the resume thoroughly and return ONLY valid JSON. Include the contact info above if it looks correct."""
         
-        print(f"[DEBUG] Parsing CV with {len(cv_text)} chars")
-        print(f"[DEBUG] Regex backup - Email: {backup_email}, Phone: {backup_phone}")
+        logger.debug(f"[DEBUG] Parsing CV with {len(cv_text)} chars")
+        logger.debug(f"[DEBUG] Regex backup - Email: {backup_email}, Phone: {backup_phone}")
         
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
-        print(f"[DEBUG] AI Response for parsing: {response[:800]}")
+        logger.debug(f"[DEBUG] AI Response for parsing: {response[:800]}")
         
         # Extract JSON from response
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             parsed_data = json.loads(json_match.group())
-            print(f"[DEBUG] Parsed data keys: {list(parsed_data.keys())}")
-            print(f"[DEBUG] Email: {parsed_data.get('email')}, Phone: {parsed_data.get('phone')}")
-            print(f"[DEBUG] Skills count: {len(parsed_data.get('skills', []))}")
+            logger.debug(f"[DEBUG] Parsed data keys: {list(parsed_data.keys())}")
+            logger.debug(f"[DEBUG] Email: {parsed_data.get('email')}, Phone: {parsed_data.get('phone')}")
+            logger.debug(f"[DEBUG] Skills count: {len(parsed_data.get('skills', []))}")
             
             # Handle null values for string fields
             for key in ['name', 'current_role', 'email', 'phone', 'linkedin', 'summary', 
@@ -1053,13 +1058,13 @@ Parse the resume thoroughly and return ONLY valid JSON. Include the contact info
             # Use regex backup for contact info if AI missed it
             if not parsed_data.get('email') and backup_email:
                 parsed_data['email'] = backup_email
-                print(f"[DEBUG] Using regex backup email: {backup_email}")
+                logger.debug(f"[DEBUG] Using regex backup email: {backup_email}")
             if not parsed_data.get('phone') and backup_phone:
                 parsed_data['phone'] = backup_phone
-                print(f"[DEBUG] Using regex backup phone: {backup_phone}")
+                logger.debug(f"[DEBUG] Using regex backup phone: {backup_phone}")
             if not parsed_data.get('linkedin') and backup_linkedin:
                 parsed_data['linkedin'] = backup_linkedin
-                print(f"[DEBUG] Using regex backup linkedin: {backup_linkedin}")
+                logger.debug(f"[DEBUG] Using regex backup linkedin: {backup_linkedin}")
             
             # Extract current_company from experience if not provided
             if not parsed_data.get('current_company') and parsed_data.get('experience'):
@@ -1081,16 +1086,16 @@ Parse the resume thoroughly and return ONLY valid JSON. Include the contact info
                         seen_companies[company] = True
                         deduped_experience.append(exp)
                     elif company:
-                        print(f"[DEBUG] Deduped duplicate company: {exp.get('company')}")
+                        logger.debug(f"[DEBUG] Deduped duplicate company: {exp.get('company')}")
                 parsed_data['experience'] = deduped_experience
             
             return ParsedResume(**parsed_data)
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
-        print(f"[ERROR] AI parsing error: {e}")
+        logger.error(f"[ERROR] AI parsing error: {e}")
         import traceback
-        print(f"[ERROR] Traceback: {traceback.format_exc()}")
+        logger.error(f"[ERROR] Traceback: {traceback.format_exc()}")
         # Return existing data or minimal fallback
         if existing_data:
             return ParsedResume(**existing_data)
@@ -1228,13 +1233,13 @@ Generate ACCURATE JSON response.'''
         # Use OpenAI SDK directly
         response = await call_openai_directly(system_prompt, prompt, llm_key)
         
-        print(f"[DEBUG] AI Story Response: {response[:1000]}")
+        logger.debug(f"[DEBUG] AI Story Response: {response[:1000]}")
         
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
         if json_match:
             story_data = json.loads(json_match.group())
-            print(f"[DEBUG] Story fit_score from AI: {story_data.get('fit_score')}")
-            print(f"[DEBUG] Timeline entries: {len(story_data.get('timeline', []))}")
+            logger.debug(f"[DEBUG] Story fit_score from AI: {story_data.get('fit_score')}")
+            logger.debug(f"[DEBUG] Timeline entries: {len(story_data.get('timeline', []))}")
             
             # Deduplicate timeline entries by company name
             if story_data.get('timeline'):
@@ -1246,14 +1251,14 @@ Generate ACCURATE JSON response.'''
                         seen_companies[company] = True
                         deduped_timeline.append(entry)
                     elif company:
-                        print(f"[DEBUG] Deduped duplicate timeline company: {entry.get('company')}")
+                        logger.debug(f"[DEBUG] Deduped duplicate timeline company: {entry.get('company')}")
                 story_data['timeline'] = deduped_timeline
             
             # Validate fit_score - only override if clearly wrong
             ai_fit_score = story_data.get('fit_score')
             if ai_fit_score is None or ai_fit_score == 0:
                 # Calculate our own fit score
-                print("[DEBUG] AI didn't provide fit_score, calculating...")
+                logger.debug("AI didn't provide fit_score, calculating...")
                 story_data['fit_score'] = calculate_fit_score(candidate_data, job_data)
             
             # Ensure all fields have values
@@ -1285,9 +1290,9 @@ Generate ACCURATE JSON response.'''
         else:
             raise ValueError("No JSON found in response")
     except Exception as e:
-        print(f"[ERROR] AI story generation error: {e}")
+        logger.error(f"[ERROR] AI story generation error: {e}")
         import traceback
-        print(f"[ERROR] Traceback: {traceback.format_exc()}")
+        logger.error(f"[ERROR] Traceback: {traceback.format_exc()}")
         # Return calculated story if AI fails
         fit_score = calculate_fit_score(candidate_data, job_data)
         return CandidateStory(
@@ -1403,7 +1408,7 @@ def calculate_fit_score(candidate_data: dict, job_data: dict) -> int:
     total_score = int(skills_match_score + exp_match_score + role_match_score)
     final_score = min(max(total_score, 20), 100)
     
-    print(f"[DEBUG] Fit Score Calculation: Skills={skills_match_score:.1f}, Exp={exp_match_score:.1f}, Role={role_match_score} = {final_score}%")
+    logger.debug(f"[DEBUG] Fit Score Calculation: Skills={skills_match_score:.1f}, Exp={exp_match_score:.1f}, Role={role_match_score} = {final_score}%")
     
     return final_score
 
@@ -1497,7 +1502,7 @@ async def log_audit_event(
     }
     
     await db.audit_logs.insert_one(log_entry)
-    print(f"[AUDIT] {action_type} by {user_email} on {entity_type} {entity_id}")
+    logger.info(f"[AUDIT] {action_type} by {user_email} on {entity_type} {entity_id}")
 
 async def get_user_permissions(user: dict, client_id: Optional[str] = None) -> PermissionSet:
     """Get aggregated permissions for a user in a specific client context"""
@@ -1691,7 +1696,7 @@ async def create_default_roles_for_client(client_id: str):
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
         await db.client_roles.insert_one(role_doc)
-        print(f"[RBAC] Created default role '{role_name}' for client {client_id}")
+        logger.info(f"[RBAC] Created default role '{role_name}' for client {client_id}")
 
 
 # ============ AUTH ROUTES ============
@@ -1897,7 +1902,7 @@ async def public_signup(signup_data: PublicSignUp):
                 """
             )
         except Exception as e:
-            print(f"[ERROR] Failed to send signup notification: {e}")
+            logger.error(f"[ERROR] Failed to send signup notification: {e}")
     
     return {
         "message": "Signup request submitted successfully. You will receive an email once your account is approved.",
@@ -1958,7 +1963,7 @@ async def forgot_password(request: ForgotPasswordRequest):
             """
         )
     except Exception as e:
-        print(f"[ERROR] Failed to send password reset email: {e}")
+        logger.error(f"[ERROR] Failed to send password reset email: {e}")
     
     return {"message": "If an account exists with this email, you will receive a password reset link."}
 
@@ -3235,7 +3240,7 @@ async def create_client_user(
             frontend_url
         )
     except Exception as e:
-        print(f"Failed to send welcome email: {e}")
+        logger.error(f"Failed to send welcome email: {e}")
     
     return UserResponse(
         email=user_data.email,
@@ -3328,7 +3333,7 @@ async def update_client_user(
                 frontend_url
             )
         except Exception as e:
-            print(f"Failed to send welcome email: {e}")
+            logger.error(f"Failed to send welcome email: {e}")
     
     return UserResponse(
         email=updated_user["email"],
@@ -3849,8 +3854,8 @@ async def upload_candidate_cv(
     
     # Extract text from CV using proper PDF/DOCX parsing
     cv_text = await extract_text_from_cv(file)
-    print(f"[DEBUG] Extracted CV text length: {len(cv_text)} chars")
-    print(f"[DEBUG] CV text preview: {cv_text[:500]}")
+    logger.debug(f"[DEBUG] Extracted CV text length: {len(cv_text)} chars")
+    logger.debug(f"[DEBUG] CV text preview: {cv_text[:500]}")
     
     # Parse CV with AI
     parsed_resume = await parse_cv_with_ai(cv_text)
@@ -4063,7 +4068,7 @@ async def bulk_upload_cvs(
             })
             
         except Exception as e:
-            print(f"[ERROR] Failed to process {file.filename}: {str(e)}")
+            logger.error(f"[ERROR] Failed to process {file.filename}: {str(e)}")
             failed_uploads.append({
                 "filename": file.filename,
                 "error": str(e)
@@ -5106,7 +5111,7 @@ async def replace_candidate_cv(
     
     # Extract text from CV using proper PDF/DOCX parsing
     cv_text = await extract_text_from_cv(file)
-    print(f"[DEBUG] Replace CV - Extracted text length: {len(cv_text)} chars")
+    logger.debug(f"[DEBUG] Replace CV - Extracted text length: {len(cv_text)} chars")
     
     # Parse CV with AI
     parsed_resume = await parse_cv_with_ai(cv_text)
@@ -7410,7 +7415,6 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
