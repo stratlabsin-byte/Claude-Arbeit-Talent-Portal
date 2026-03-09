@@ -4131,7 +4131,17 @@ async def get_candidate(
         ai_story=CandidateStory(**candidate["ai_story"]) if candidate.get("ai_story") else None,
         status=candidate["status"],
         created_at=candidate["created_at"],
-        created_by=candidate["created_by"]
+        created_by=candidate["created_by"],
+        # New fields
+        current_company=candidate.get("current_company"),
+        total_experience_years=candidate.get("total_experience_years"),
+        relevant_experience_years=candidate.get("relevant_experience_years"),
+        job_fit_score=candidate.get("job_fit_score") or (candidate.get("ai_story", {}).get("fit_score") if candidate.get("ai_story") else None),
+        notice_period=candidate.get("notice_period"),
+        current_ctc=candidate.get("current_ctc"),
+        expected_ctc=candidate.get("expected_ctc"),
+        ready_to_relocate=candidate.get("ready_to_relocate"),
+        current_location=candidate.get("current_location")
     )
 
 
