@@ -3731,6 +3731,226 @@ async def upload_candidate_cv(
         current_location=parsed_resume.current_location
     )
 
+
+# Bulk CV Upload Response Model
+class BulkUploadResponse(BaseModel):
+    total_files: int
+    successful: int
+    failed: int
+    candidates: List[dict]
+    errors: List[dict]
+
+
+@api_router.post("/candidates/bulk-upload", response_model=BulkUploadResponse)
+async def bulk_upload_cvs(
+    job_id: str = Form(...),
+    files: List[UploadFile] = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Bulk upload multiple CVs for a job"""
+    # Check permission
+    if current_user["role"] == "client_user":
+        has_permission = await check_permission(current_user, "can_upload_cv", current_user.get("client_id"))
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission denied: can_upload_cv required"
+            )
+    elif current_user["role"] not in ["admin", "recruiter"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only admin/recruiter can upload candidates"
+        )
+    
+    # Verify job exists
+    job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    successful_uploads = []
+    failed_uploads = []
+    
+    for file in files:
+        try:
+            # Generate candidate_id
+            candidate_id = f"cand_{uuid.uuid4().hex[:8]}"
+            
+            # Save CV file
+            cv_url = await save_cv_file(file, candidate_id)
+            
+            # Extract text from CV
+            cv_text = await extract_text_from_cv(file)
+            
+            # Parse CV with AI
+            parsed_resume = await parse_cv_with_ai(cv_text)
+            
+            # Generate candidate story
+            candidate_data_for_story = {
+                "name": parsed_resume.name,
+                "current_role": parsed_resume.current_role,
+                "skills": parsed_resume.skills,
+                "experience": parsed_resume.experience,
+                "education": parsed_resume.education,
+                "summary": parsed_resume.summary
+            }
+            ai_story = await generate_candidate_story(candidate_data_for_story, job)
+            
+            # Create candidate document
+            candidate_doc = {
+                "candidate_id": candidate_id,
+                "job_id": job_id,
+                "name": parsed_resume.name,
+                "current_role": parsed_resume.current_role,
+                "email": parsed_resume.email,
+                "phone": parsed_resume.phone,
+                "linkedin": parsed_resume.linkedin,
+                "skills": parsed_resume.skills,
+                "experience": parsed_resume.experience,
+                "education": parsed_resume.education,
+                "summary": parsed_resume.summary,
+                "cv_file_url": cv_url,
+                "cv_text_original": cv_text,
+                "cv_text_redacted": redact_text(cv_text),
+                "ai_story": ai_story.model_dump(),
+                "job_fit_score": ai_story.fit_score,
+                "status": "NEW",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "created_by": current_user["email"],
+                "current_company": parsed_resume.current_company,
+                "total_experience_years": parsed_resume.total_experience_years,
+                "notice_period": parsed_resume.notice_period,
+                "current_ctc": parsed_resume.current_ctc,
+                "expected_ctc": parsed_resume.expected_ctc,
+                "current_location": parsed_resume.current_location,
+                "ready_to_relocate": None,
+                "relevant_experience_years": None
+            }
+            
+            await db.candidates.insert_one(candidate_doc)
+            
+            successful_uploads.append({
+                "candidate_id": candidate_id,
+                "name": parsed_resume.name,
+                "email": parsed_resume.email,
+                "filename": file.filename,
+                "job_fit_score": ai_story.fit_score
+            })
+            
+        except Exception as e:
+            print(f"[ERROR] Failed to process {file.filename}: {str(e)}")
+            failed_uploads.append({
+                "filename": file.filename,
+                "error": str(e)
+            })
+    
+    return BulkUploadResponse(
+        total_files=len(files),
+        successful=len(successful_uploads),
+        failed=len(failed_uploads),
+        candidates=successful_uploads,
+        errors=failed_uploads
+    )
+
+
+@api_router.get("/jobs/{job_id}/candidates/export")
+async def export_candidates_csv(
+    job_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Export all candidates for a job as CSV"""
+    from fastapi.responses import StreamingResponse
+    import io
+    import csv
+    
+    # Verify job exists
+    job = await db.jobs.find_one({"job_id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    # Tenant check for client users
+    if current_user["role"] == "client_user":
+        if job["client_id"] != current_user["client_id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Get all candidates for this job
+    candidates = await db.candidates.find({"job_id": job_id}, {"_id": 0}).to_list(1000)
+    
+    # Create CSV in memory
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # CSV Header
+    writer.writerow([
+        "Name",
+        "Email",
+        "Phone",
+        "Current Company",
+        "Current Role",
+        "Total Experience (Years)",
+        "Relevant Experience (Years)",
+        "Job Fit Score (%)",
+        "Notice Period",
+        "Current CTC",
+        "Expected CTC",
+        "Ready to Relocate",
+        "Current Location",
+        "Status",
+        "Skills",
+        "LinkedIn",
+        "Created At"
+    ])
+    
+    # Write candidate data
+    for candidate in candidates:
+        # Get fit score from ai_story if not directly available
+        fit_score = candidate.get("job_fit_score")
+        if fit_score is None and candidate.get("ai_story"):
+            fit_score = candidate["ai_story"].get("fit_score", 0)
+        
+        # Get relevant experience - try to calculate from experience matching job requirements
+        relevant_exp = candidate.get("relevant_experience_years")
+        
+        # Format skills as comma-separated
+        skills = ", ".join(candidate.get("skills", []))
+        
+        # Ready to relocate formatting
+        relocate = candidate.get("ready_to_relocate")
+        relocate_str = "Yes" if relocate == True else "No" if relocate == False else ""
+        
+        writer.writerow([
+            candidate.get("name", ""),
+            candidate.get("email", ""),
+            candidate.get("phone", ""),
+            candidate.get("current_company", ""),
+            candidate.get("current_role", ""),
+            candidate.get("total_experience_years", ""),
+            relevant_exp if relevant_exp else "",
+            fit_score if fit_score else "",
+            candidate.get("notice_period", ""),
+            candidate.get("current_ctc", ""),
+            candidate.get("expected_ctc", ""),
+            relocate_str,
+            candidate.get("current_location", ""),
+            candidate.get("status", ""),
+            skills,
+            candidate.get("linkedin", ""),
+            candidate.get("created_at", "")
+        ])
+    
+    # Prepare response
+    output.seek(0)
+    
+    # Generate filename
+    job_title = job.get("title", "candidates").replace(" ", "_")
+    filename = f"{job_title}_candidates_export.csv"
+    
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 @api_router.post("/candidates", response_model=CandidateResponse)
 async def create_candidate_manual(
     candidate_data: CandidateCreate,
