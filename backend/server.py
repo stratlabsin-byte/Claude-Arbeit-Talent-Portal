@@ -934,15 +934,22 @@ EXPERIENCE EXTRACTION RULES:
 - DEDUPLICATE: If the same company appears multiple times, MERGE into a single entry with full date range
 - Each company should appear ONLY ONCE in the experience list
 - If candidate had multiple roles at same company, combine them with the full tenure duration
+- Calculate TOTAL years of experience by summing all work durations
 
 Return ONLY valid JSON with this exact structure:
 
 {
   "name": "FULL NAME - extract the candidate's complete name",
   "current_role": "Most recent job title/designation",
+  "current_company": "Current employer name (from most recent experience)",
   "email": "Email address - MUST extract if present (look for @ symbol)",
   "phone": "Phone number with country code - MUST extract if present",
   "linkedin": "Full LinkedIn URL if present",
+  "current_location": "City, State or City, Country where candidate is based",
+  "total_experience_years": 0.0,
+  "notice_period": "Notice period if mentioned (e.g., '30 days', '2 months', 'Immediate')",
+  "current_ctc": "Current salary/CTC if mentioned (e.g., '12 LPA', '₹15,00,000')",
+  "expected_ctc": "Expected salary if mentioned",
   "skills": ["Extract ALL technical skills, tools, technologies, soft skills mentioned"],
   "experience": [
     {
@@ -967,9 +974,11 @@ RULES:
 2. Phone numbers: Include country code, common formats: +91-XXXXX, (123) 456-7890
 3. Email: Look carefully throughout the document for @ symbol
 4. Experience: List ALL positions, most recent first
-5. Use empty string "" for missing text fields, empty array [] for missing lists
-6. DO NOT use null values
-7. Return ONLY the JSON, no markdown, no explanations"""
+5. Calculate total_experience_years by adding up all job durations
+6. current_company should be from the most recent/current job
+7. Use empty string "" for missing text fields, empty array [] for missing lists, 0.0 for numbers
+8. DO NOT use null values
+9. Return ONLY the JSON, no markdown, no explanations"""
 
         # Use more CV text for better extraction (increased to 6000 chars)
         cv_text_to_use = cv_text[:6000] if len(cv_text) > 6000 else cv_text
