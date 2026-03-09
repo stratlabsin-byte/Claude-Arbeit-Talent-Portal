@@ -1837,6 +1837,205 @@ async def change_password(
     return {"message": "Password changed successfully"}
 
 
+# ============ PUBLIC SIGN UP & PASSWORD RESET ============
+
+@api_router.post("/auth/signup")
+async def public_signup(signup_data: PublicSignUp):
+    """Public sign up for recruiters/employers (requires admin approval)"""
+    
+    # Check if email already exists in users
+    existing_user = await db.users.find_one({"email": signup_data.email})
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered"
+        )
+    
+    # Check if already pending approval
+    existing_pending = await db.pending_signups.find_one({"email": signup_data.email})
+    if existing_pending:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A signup request with this email is already pending approval"
+        )
+    
+    # Hash password
+    password_hash = hash_password(signup_data.password)
+    
+    # Create pending signup document
+    signup_doc = {
+        "signup_id": f"signup_{uuid.uuid4().hex[:12]}",
+        "email": signup_data.email,
+        "name": signup_data.name,
+        "company_name": signup_data.company_name,
+        "phone": signup_data.phone,
+        "account_type": signup_data.account_type,
+        "password_hash": password_hash,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.pending_signups.insert_one(signup_doc)
+    
+    # Notify admins about new signup request
+    admins = await db.users.find({"role": "admin"}, {"_id": 0, "email": 1}).to_list(100)
+    for admin in admins:
+        try:
+            await send_email(
+                admin["email"],
+                f"New Signup Request: {signup_data.name}",
+                f"""
+                <h2>New Account Signup Request</h2>
+                <p>A new user has requested to create an account:</p>
+                <ul>
+                    <li><strong>Name:</strong> {signup_data.name}</li>
+                    <li><strong>Email:</strong> {signup_data.email}</li>
+                    <li><strong>Company:</strong> {signup_data.company_name or 'Not provided'}</li>
+                    <li><strong>Account Type:</strong> {signup_data.account_type}</li>
+                </ul>
+                <p>Please review and approve/reject this request in the admin panel.</p>
+                """
+            )
+        except Exception as e:
+            print(f"[ERROR] Failed to send signup notification: {e}")
+    
+    return {
+        "message": "Signup request submitted successfully. You will receive an email once your account is approved.",
+        "status": "pending"
+    }
+
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(request: ForgotPasswordRequest):
+    """Send password reset email"""
+    
+    # Check if user exists
+    user = await db.users.find_one({"email": request.email}, {"_id": 0})
+    
+    # Always return success to prevent email enumeration
+    if not user:
+        return {"message": "If an account exists with this email, you will receive a password reset link."}
+    
+    # Generate reset token
+    reset_token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    
+    # Store reset token
+    await db.password_reset_tokens.update_one(
+        {"email": request.email},
+        {
+            "$set": {
+                "email": request.email,
+                "token": reset_token,
+                "expires_at": expires_at.isoformat(),
+                "used": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+        },
+        upsert=True
+    )
+    
+    # Generate reset URL
+    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    reset_url = f"{frontend_url}/reset-password?token={reset_token}"
+    
+    # Send reset email
+    try:
+        await send_email(
+            request.email,
+            "Password Reset Request - Arbeit Talent Portal",
+            f"""
+            <h2>Password Reset Request</h2>
+            <p>Hello {user.get('name', 'User')},</p>
+            <p>You requested to reset your password. Click the link below to create a new password:</p>
+            <p><a href="{reset_url}" style="display: inline-block; padding: 12px 24px; background-color: #1e3a8a; color: white; text-decoration: none; border-radius: 8px;">Reset Password</a></p>
+            <p>Or copy and paste this link into your browser:</p>
+            <p>{reset_url}</p>
+            <p><strong>This link will expire in 1 hour.</strong></p>
+            <p>If you didn't request this, please ignore this email or contact support if you have concerns.</p>
+            <br>
+            <p>Best regards,<br>Arbeit Talent Portal Team</p>
+            """
+        )
+    except Exception as e:
+        print(f"[ERROR] Failed to send password reset email: {e}")
+    
+    return {"message": "If an account exists with this email, you will receive a password reset link."}
+
+
+@api_router.post("/auth/reset-password")
+async def reset_password(request: ResetPasswordRequest):
+    """Reset password using token"""
+    
+    # Find and validate token
+    token_doc = await db.password_reset_tokens.find_one({
+        "token": request.token,
+        "used": False
+    }, {"_id": 0})
+    
+    if not token_doc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token"
+        )
+    
+    # Check if token is expired
+    expires_at = datetime.fromisoformat(token_doc["expires_at"].replace('Z', '+00:00'))
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reset token has expired. Please request a new password reset."
+        )
+    
+    # Validate password strength
+    if len(request.new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 6 characters long"
+        )
+    
+    # Hash new password
+    password_hash = hash_password(request.new_password)
+    
+    # Update user password
+    result = await db.users.update_one(
+        {"email": token_doc["email"]},
+        {"$set": {"password_hash": password_hash, "must_change_password": False}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to update password. User may not exist."
+        )
+    
+    # Mark token as used
+    await db.password_reset_tokens.update_one(
+        {"token": request.token},
+        {"$set": {"used": True}}
+    )
+    
+    return {"message": "Password has been reset successfully. You can now log in with your new password."}
+
+
+@api_router.get("/auth/verify-reset-token/{token}")
+async def verify_reset_token(token: str):
+    """Verify if a reset token is valid"""
+    token_doc = await db.password_reset_tokens.find_one({
+        "token": token,
+        "used": False
+    }, {"_id": 0})
+    
+    if not token_doc:
+        return {"valid": False, "message": "Invalid or already used token"}
+    
+    expires_at = datetime.fromisoformat(token_doc["expires_at"].replace('Z', '+00:00'))
+    if datetime.now(timezone.utc) > expires_at:
+        return {"valid": False, "message": "Token has expired"}
+    
+    return {"valid": True, "email": token_doc["email"]}
+
+
 # ============ CANDIDATE PORTAL AUTHENTICATION ============
 
 @api_router.post("/candidate-portal/register", response_model=CandidatePortalResponse)
