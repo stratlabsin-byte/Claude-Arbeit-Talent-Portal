@@ -3657,9 +3657,19 @@ async def upload_candidate_cv(
         "cv_text_original": cv_text,
         "cv_text_redacted": redact_text(cv_text),
         "ai_story": ai_story.model_dump(),
+        "job_fit_score": ai_story.fit_score,
         "status": "NEW",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "created_by": current_user["email"]
+        "created_by": current_user["email"],
+        # New fields from enhanced parsing
+        "current_company": parsed_resume.current_company,
+        "total_experience_years": parsed_resume.total_experience_years,
+        "notice_period": parsed_resume.notice_period,
+        "current_ctc": parsed_resume.current_ctc,
+        "expected_ctc": parsed_resume.expected_ctc,
+        "current_location": parsed_resume.current_location,
+        "ready_to_relocate": None,  # To be filled manually
+        "relevant_experience_years": None  # Calculated later based on JD match
     }
     
     await db.candidates.insert_one(candidate_doc)
