@@ -1,0 +1,24 @@
+
+        John Test Candidate
+        Email: john.test@example.com
+        Phone: +91-9876543210
+        LinkedIn: linkedin.com/in/johntest
+        
+        Current Role: Senior Software Engineer
+        Current Company: Test Corp
+        Location: Mumbai, India
+        
+        Experience:
+        - Senior Software Engineer at Test Corp (2020-Present)
+          - Led development of microservices architecture
+          - Managed team of 5 developers
+        
+        - Software Engineer at Previous Corp (2018-2020)
+          - Developed REST APIs
+          - Implemented CI/CD pipelines
+        
+        Skills: Python, JavaScript, React, Node.js, MongoDB, AWS, Docker
+        
+        Education:
+        - B.Tech in Computer Science, IIT Mumbai, 2018
+        
