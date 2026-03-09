@@ -77,6 +77,7 @@ function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<Login />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             
             {/* Candidate Portal Routes */}
