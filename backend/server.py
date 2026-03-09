@@ -207,6 +207,24 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+# Public Sign Up (for recruiters/employers)
+class PublicSignUp(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+    company_name: Optional[str] = None
+    phone: Optional[str] = None
+    account_type: Literal["recruiter", "employer"] = "recruiter"
+
+# Forgot Password Request
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+# Reset Password with Token
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
 class UserResponse(BaseModel):
     email: str
     name: str
