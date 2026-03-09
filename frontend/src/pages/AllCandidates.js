@@ -8,7 +8,8 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { toast } from 'sonner';
-import { ArrowLeft, Search, Users, Briefcase, Filter } from 'lucide-react';
+import { ArrowLeft, Search, Users, Briefcase, Filter, Upload, Download } from 'lucide-react';
+import { BulkUploadModal, ExportCandidatesButton } from '../components/candidates/BulkUploadModal';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
