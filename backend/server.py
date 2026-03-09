@@ -457,7 +457,17 @@ class CandidateUpdate(BaseModel):
     experience: Optional[list[dict]] = None
     education: Optional[list[dict]] = None
     summary: Optional[str] = None
-    status: Optional[Literal["NEW", "PIPELINE", "APPROVED", "REJECTED"]] = None
+    status: Optional[Literal["NEW", "PIPELINE", "APPROVED", "REJECTED", "IN_PROGRESS", "SHORTLISTED", "SELECTED"]] = None
+    # New fields
+    current_company: Optional[str] = None
+    total_experience_years: Optional[float] = None
+    relevant_experience_years: Optional[float] = None
+    job_fit_score: Optional[int] = None
+    notice_period: Optional[str] = None
+    current_ctc: Optional[str] = None
+    expected_ctc: Optional[str] = None
+    ready_to_relocate: Optional[bool] = None
+    current_location: Optional[str] = None
 
 class CandidateResponse(BaseModel):
     candidate_id: str
