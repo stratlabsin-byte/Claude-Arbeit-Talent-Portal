@@ -122,6 +122,38 @@ export const AllCandidates = () => {
             </h1>
           </div>
           <div className="flex items-center gap-2">
+            {/* Bulk Upload Button */}
+            {jobs.length > 0 && (
+              <Select 
+                value="" 
+                onValueChange={(jobId) => {
+                  const job = jobs.find(j => j.job_id === jobId);
+                  setSelectedJobForUpload(job);
+                  setShowBulkUpload(true);
+                }}
+              >
+                <SelectTrigger className="bg-white/10 border-white/20 text-white hover:bg-white/20 w-[180px]">
+                  <div className="flex items-center gap-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Bulk Upload CVs</span>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {jobs.map(job => (
+                    <SelectItem key={job.job_id} value={job.job_id}>
+                      {job.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {/* Export Button (when filtering by job) */}
+            {jobFilter !== 'ALL' && (
+              <ExportCandidatesButton 
+                jobId={jobFilter} 
+                jobTitle={jobs.find(j => j.job_id === jobFilter)?.title}
+              />
+            )}
             <Badge variant="secondary" className="bg-white/20 text-white">
               {filteredCandidates.length} candidates
             </Badge>
