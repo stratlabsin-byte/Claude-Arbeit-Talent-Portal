@@ -476,6 +476,16 @@ class CandidateResponse(BaseModel):
     status: str
     created_at: str
     created_by: str
+    # New fields for comprehensive candidate profile
+    current_company: Optional[str] = None
+    total_experience_years: Optional[float] = None
+    relevant_experience_years: Optional[float] = None
+    job_fit_score: Optional[int] = None
+    notice_period: Optional[str] = None  # e.g., "30 days", "60 days", "Immediate"
+    current_ctc: Optional[str] = None  # e.g., "12 LPA", "₹15,00,000"
+    expected_ctc: Optional[str] = None  # e.g., "15 LPA", "₹18,00,000"
+    ready_to_relocate: Optional[bool] = None
+    current_location: Optional[str] = None  # e.g., "Mumbai, India"
 
 # Phase 5: Review Workflow Models
 class ReviewAction(str):
