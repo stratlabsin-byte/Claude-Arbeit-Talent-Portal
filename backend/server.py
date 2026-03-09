@@ -2960,7 +2960,16 @@ async def list_clients(
             company_name=client["company_name"],
             status=client["status"],
             created_at=client["created_at"],
-            user_count=user_count
+            user_count=user_count,
+            industry=client.get("industry"),
+            website=client.get("website"),
+            phone=client.get("phone"),
+            address=client.get("address"),
+            city=client.get("city"),
+            state=client.get("state"),
+            country=client.get("country"),
+            postal_code=client.get("postal_code"),
+            notes=client.get("notes")
         ))
     
     return result
@@ -3515,7 +3524,7 @@ async def list_jobs(
     limit: int = 100,
     search: Optional[str] = None,
     client_id: Optional[str] = None,
-    status: Optional[str] = None,
+    status_filter: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """List job requirements with tenant filtering"""
@@ -3527,9 +3536,9 @@ async def list_jobs(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Permission denied: can_view_jobs required"
             )
-    
+
     query = {}
-    
+
     # Tenant filtering
     if current_user["role"] == "client_user":
         # Client users can only see their own jobs
@@ -3538,17 +3547,17 @@ async def list_jobs(
         # Admin/recruiter can filter by client_id or see all
         if client_id:
             query["client_id"] = client_id
-    
+
     # Search by title or skills
     if search:
         query["$or"] = [
             {"title": {"$regex": search, "$options": "i"}},
             {"required_skills": {"$regex": search, "$options": "i"}}
         ]
-    
+
     # Filter by status
-    if status:
-        query["status"] = status
+    if status_filter:
+        query["status"] = status_filter
     
     jobs = await db.jobs.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
     
@@ -4298,9 +4307,18 @@ async def list_job_candidates(
             ai_story=CandidateStory(**cand["ai_story"]) if cand.get("ai_story") else None,
             status=cand["status"],
             created_at=cand["created_at"],
-            created_by=cand["created_by"]
+            created_by=cand["created_by"],
+            current_company=cand.get("current_company"),
+            total_experience_years=cand.get("total_experience_years"),
+            relevant_experience_years=cand.get("relevant_experience_years"),
+            job_fit_score=cand.get("job_fit_score") or (cand.get("ai_story", {}).get("fit_score") if cand.get("ai_story") else None),
+            notice_period=cand.get("notice_period"),
+            current_ctc=cand.get("current_ctc"),
+            expected_ctc=cand.get("expected_ctc"),
+            ready_to_relocate=cand.get("ready_to_relocate"),
+            current_location=cand.get("current_location")
         ))
-    
+
     return result
 
 @api_router.get("/candidates/{candidate_id}", response_model=CandidateResponse)
@@ -4572,7 +4590,16 @@ async def update_candidate(
         ai_story=CandidateStory(**updated_candidate["ai_story"]) if updated_candidate.get("ai_story") else None,
         status=updated_candidate["status"],
         created_at=updated_candidate["created_at"],
-        created_by=updated_candidate["created_by"]
+        created_by=updated_candidate["created_by"],
+        current_company=updated_candidate.get("current_company"),
+        total_experience_years=updated_candidate.get("total_experience_years"),
+        relevant_experience_years=updated_candidate.get("relevant_experience_years"),
+        job_fit_score=updated_candidate.get("job_fit_score") or (updated_candidate.get("ai_story", {}).get("fit_score") if updated_candidate.get("ai_story") else None),
+        notice_period=updated_candidate.get("notice_period"),
+        current_ctc=updated_candidate.get("current_ctc"),
+        expected_ctc=updated_candidate.get("expected_ctc"),
+        ready_to_relocate=updated_candidate.get("ready_to_relocate"),
+        current_location=updated_candidate.get("current_location")
     )
 
 @api_router.post("/candidates/{candidate_id}/regenerate-story", response_model=CandidateResponse)
@@ -4623,7 +4650,16 @@ async def regenerate_candidate_story(
         ai_story=ai_story,
         status=updated_candidate["status"],
         created_at=updated_candidate["created_at"],
-        created_by=updated_candidate["created_by"]
+        created_by=updated_candidate["created_by"],
+        current_company=updated_candidate.get("current_company"),
+        total_experience_years=updated_candidate.get("total_experience_years"),
+        relevant_experience_years=updated_candidate.get("relevant_experience_years"),
+        job_fit_score=updated_candidate.get("job_fit_score") or (updated_candidate.get("ai_story", {}).get("fit_score") if updated_candidate.get("ai_story") else None),
+        notice_period=updated_candidate.get("notice_period"),
+        current_ctc=updated_candidate.get("current_ctc"),
+        expected_ctc=updated_candidate.get("expected_ctc"),
+        ready_to_relocate=updated_candidate.get("ready_to_relocate"),
+        current_location=updated_candidate.get("current_location")
     )
 
 
