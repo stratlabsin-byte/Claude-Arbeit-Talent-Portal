@@ -3721,7 +3721,14 @@ async def upload_candidate_cv(
         ai_story=ai_story,
         status="NEW",
         created_at=candidate_doc["created_at"],
-        created_by=current_user["email"]
+        created_by=current_user["email"],
+        current_company=parsed_resume.current_company,
+        total_experience_years=parsed_resume.total_experience_years,
+        job_fit_score=ai_story.fit_score,
+        notice_period=parsed_resume.notice_period,
+        current_ctc=parsed_resume.current_ctc,
+        expected_ctc=parsed_resume.expected_ctc,
+        current_location=parsed_resume.current_location
     )
 
 @api_router.post("/candidates", response_model=CandidateResponse)
